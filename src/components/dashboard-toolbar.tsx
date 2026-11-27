@@ -5,17 +5,13 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bell, ChevronRight, Search } from "lucide-react";
-import { useOpeningDirectory } from "@/features/dashboard/opening-directory";
 import { useResource } from "@/features/dashboard/ui";
 import { useReviewSummary } from "@/features/dashboard/review-summary";
 import type {
   Opening,
-  Page,
   Upload,
   Application,
 } from "@/features/recruitment/types";
-import type { CandidateSummary } from "@/features/recruitment/intake/types";
-import { candidatePagePath } from "@/features/recruitment/api";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import {
@@ -134,7 +130,7 @@ export function DashboardToolbar({
             variant="outline"
             size="icon"
             aria-label={t("design.notifications")}
-            render={<Link href="/dashboard/review" />}
+            render={<Link href="/dashboard/alerts" />}
           >
             <Bell />
           </Button>
@@ -170,35 +166,25 @@ function SearchResults({
   onSelect: () => void;
 }) {
   const { t } = useTranslation("dashboard");
-  const openings = useOpeningDirectory();
-  const candidates = useResource<Page<CandidateSummary>>(candidatePagePath());
-  const term = search.trim().toLocaleLowerCase();
-  const results = [
-    ...(openings.data ?? []).map((item) => ({
-      id: item.id,
-      name: item.title,
-      description: t("nav.openings"),
-      href: `/dashboard/openings/${item.id}`,
-    })),
-    ...(candidates.data?.items ?? []).map((item) => ({
-      id: item.id,
-      name: item.profile.name ?? t("candidates.unknown"),
-      description: item.profile.email ?? t("nav.candidates"),
-      href: `/dashboard/candidates/${item.id}`,
-    })),
-  ].filter((item) =>
-    `${item.name} ${item.description}`.toLocaleLowerCase().includes(term),
-  );
+  const [term, setTerm] = useState(search.trim().slice(0, 200));
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(search.trim().slice(0, 200)), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const query = useResource<{
+    items: { id: string; name: string; description: string; href: string }[];
+  }>(`/search?q=${encodeURIComponent(term)}`);
+  const results = query.data?.items ?? [];
   return (
     <div className="max-h-80 overflow-y-auto">
-      {(openings.isPending || candidates.isPending) && (
+      {query.isPending && (
         <p className="p-3 text-sm text-muted-foreground">
           {t("table.loading")}
         </p>
       )}
-      {(openings.error || candidates.error) && (
+      {query.error && (
         <p role="alert" className="p-3 text-sm text-destructive">
-          {(openings.error || candidates.error)?.message}
+          {query.error.message}
         </p>
       )}
       {results.map((item) => (
@@ -214,7 +200,7 @@ function SearchResults({
           </span>
         </Link>
       ))}
-      {!results.length && !openings.isPending && !candidates.isPending && (
+      {!results.length && !query.isPending && (
         <p className="p-3 text-sm text-muted-foreground">
           {t("design.noResults")}
         </p>

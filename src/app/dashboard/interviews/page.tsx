@@ -1,4 +1,4 @@
-import { FuturePage } from "@/features/dashboard/future";
+import { CompanyInterviews } from "@/features/workspace/interviews";
 export default function Page() {
-  return <FuturePage kind="interviews" />;
+  return <CompanyInterviews />;
 }

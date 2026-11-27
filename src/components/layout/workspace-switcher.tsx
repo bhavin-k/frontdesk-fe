@@ -53,7 +53,7 @@ export function WorkspaceSwitcher() {
                 {state.business?.name ?? t("workspace.choose")}
               </span>
               <span className="truncate text-xs text-muted-foreground">
-                {t("workspace.role")}
+                {state.business?.role ?? t("workspace.role")}
               </span>
             </div>
             <ChevronsUpDown className="ml-auto size-4" />
@@ -76,13 +76,17 @@ export function WorkspaceSwitcher() {
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={state.openCreate}>
-                <Plus />
-                {t("workspace.new")}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
+            {state.memberships.length === 0 && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={state.openCreate}>
+                    <Plus />
+                    {t("workspace.new")}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

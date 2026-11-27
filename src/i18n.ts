@@ -5,6 +5,14 @@ import dashboard from "../public/locales/en/dashboard.json";
 import auth from "../public/locales/en/auth.json";
 import recruitment from "../public/locales/en/recruitment.json";
 import intake from "../public/locales/en/intake.json";
+import workspace from "../public/locales/en/workspace.json";
+import careers from "../public/locales/en/careers.json";
+import authoring from "../public/locales/en/authoring.json";
+import interviews from "../public/locales/en/interviews.json";
+import analytics from "../public/locales/en/analytics.json";
+import ranking from "../public/locales/en/ranking.json";
+import alerts from "../public/locales/en/alerts.json";
+import companyEmail from "../public/locales/en/company-email.json";
 import { type SupportedLocale } from "@/lib/locale";
 
 export const englishResources = {
@@ -13,6 +21,14 @@ export const englishResources = {
   auth,
   recruitment,
   intake,
+  workspace,
+  careers,
+  authoring,
+  interviews,
+  analytics,
+  ranking,
+  alerts,
+  companyEmail,
 };
 export function createI18nInstance(
   input: {

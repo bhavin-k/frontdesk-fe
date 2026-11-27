@@ -89,6 +89,13 @@ export function EmailIntakePage() {
                           {item.failure_code.replaceAll("_", " ")}
                         </p>
                       )}
+                      {!!item.uploads?.length && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {t("intake:jobApplications", {
+                            count: item.uploads.length,
+                          })}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell>
                       {item.upload_id && (
@@ -98,7 +105,11 @@ export function EmailIntakePage() {
                           variant="outline"
                           render={
                             <Link
-                              href={`/dashboard/review/${item.upload_id}`}
+                              href={
+                                item.candidate_id
+                                  ? `/dashboard/candidates/${item.candidate_id}`
+                                  : `/dashboard/review/${item.upload_id}`
+                              }
                             />
                           }
                         >

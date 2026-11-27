@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { CalendarDays, MessageCircle, Phone, Mail } from "lucide-react";
+import { CompanyServices } from "@/features/workspace/authoring";
 import { PageIntro, useResource, ErrorNotice } from "./ui";
 import { useBusiness } from "./business-context";
 import { Mailboxes } from "@/features/recruitment/intake/mailboxes";
@@ -10,7 +11,7 @@ import type {
   Mailbox,
   Capabilities,
 } from "@/features/recruitment/intake/types";
-import type { Opening, Page } from "@/features/recruitment/types";
+import type { Page } from "@/features/recruitment/types";
 import {
   Card,
   CardHeader,
@@ -31,9 +32,6 @@ export function IntegrationsPage() {
     poll: true,
   });
   const capabilities = useResource<Capabilities>("/mailbox-providers");
-  const openings = useResource<Page<Opening>>(
-    "/openings?limit=100&status=active",
-  );
   return (
     <div className="flex flex-col gap-6">
       <PageIntro
@@ -50,6 +48,7 @@ export function IntegrationsPage() {
           </Button>
         }
       />
+      <CompanyServices />
       {(mailboxes.error || capabilities.error) && (
         <ErrorNotice error={(mailboxes.error || capabilities.error)!} />
       )}
@@ -63,7 +62,6 @@ export function IntegrationsPage() {
             base={base}
             rows={mailboxes.data.items}
             capabilities={capabilities.data}
-            openingOptions={openings.data?.items ?? []}
             onChanged={() => {
               void query.invalidateQueries({ queryKey: ["recruitment"] });
             }}

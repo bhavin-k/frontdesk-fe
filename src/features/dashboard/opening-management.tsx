@@ -41,7 +41,7 @@ export function OpeningActions({
   compact?: boolean;
 }) {
   const { t } = useTranslation("dashboard");
-  const { base } = useBusiness();
+  const { base, business } = useBusiness();
   const query = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -65,7 +65,7 @@ export function OpeningActions({
       setBusy(false);
     }
   }
-  if (opening.status === "closed") return null;
+  if (opening.status === "closed" || business?.role === "viewer") return null;
   const controls = (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
@@ -154,12 +154,12 @@ export function OpeningSetup({
   sideContent?: ReactNode;
 }) {
   const { t } = useTranslation("dashboard");
-  const { base } = useBusiness();
+  const { base, business } = useBusiness();
   const query = useQueryClient();
   const [editing, setEditing] = useState<Opening | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const canEdit = opening.status !== "closed";
+  const canEdit = opening.status !== "closed" && business?.role !== "viewer";
   const refresh = () => query.invalidateQueries({ queryKey: ["recruitment"] });
   async function upload(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -208,7 +208,7 @@ export function OpeningSetup({
     }
   }
   const details = Object.entries(opening.details ?? {}).filter(
-    ([, value]) => value !== null && value !== "",
+    ([name, value]) => name !== "featured" && value !== null && value !== "",
   );
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

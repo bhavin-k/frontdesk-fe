@@ -12,6 +12,8 @@ const rules = [
   ["GET", `${tenant}/openings`],
   ["POST", `${tenant}/openings`],
   ["GET", `${tenant}/openings/${uuid}`],
+  ["GET", `${tenant}/openings/${uuid}/candidates`],
+  ["PATCH", `${tenant}/openings/${uuid}/presentation`],
   ["PATCH", `${tenant}/openings/${uuid}`],
   ["POST", `${tenant}/openings/${uuid}/actions`],
   ["GET", `${tenant}/openings/${uuid}/documents`],
@@ -53,6 +55,54 @@ const rules = [
   ["PATCH", `${tenant}/screening-settings`],
   ["GET", `${tenant}/retention-settings`],
   ["PATCH", `${tenant}/retention-settings`],
+  ["GET", `${tenant}/openings/${uuid}/publication`],
+  ["PATCH", `${tenant}/openings/${uuid}/publication`],
+  ["GET", `${tenant}/openings/${uuid}/public-applications`],
+  ["POST", `${tenant}/authoring/job-description`],
+  ["POST", `${tenant}/authoring/interview-questions`],
+  ["GET", `${tenant}/company-services`],
+  ["GET", `${tenant}/usage`],
+  ["GET", `${tenant}/notifications`],
+  ["GET", `${tenant}/email-templates`],
+  ["POST", `${tenant}/email-templates`],
+  ["PATCH", `${tenant}/email-templates/${uuid}`],
+  ["POST", `${tenant}/email-preview`],
+  ["POST", `${tenant}/email-messages`],
+  ["GET", `${tenant}/candidates/${uuid}/email-preference`],
+  ["PATCH", `${tenant}/candidates/${uuid}/email-preference`],
+  ["GET", `${tenant}/hiring-analytics`],
+  ["GET", `${tenant}/search`],
+  ["GET", `${tenant}/alerts`],
+  ["POST", `${tenant}/alerts/${uuid}/read`],
+  ["GET", `${tenant}/openings/${uuid}/ranking-rubric`],
+  ["POST", `${tenant}/openings/${uuid}/ranking-rubric`],
+  ["GET", `${tenant}/applications/${uuid}/rankings`],
+  ["POST", `${tenant}/applications/${uuid}/rankings`],
+  ["GET", `${tenant}/interviews`],
+  ["POST", `${tenant}/interviews`],
+  ["POST", `${tenant}/interviews/${uuid}/actions`],
+  ["GET", `${tenant}/interviews/${uuid}/scorecards`],
+  ["POST", `${tenant}/interviews/${uuid}/scorecards`],
+  ["GET", `${tenant}/agent-settings`],
+  ["PATCH", `${tenant}/agent-settings`],
+  ["GET", `${tenant}/pipeline`],
+  ["GET", `${tenant}/candidates/${uuid}/applications`],
+  ["POST", `${tenant}/candidates/${uuid}/applications`],
+  ["GET", `${tenant}/candidates/${uuid}/activity`],
+  ["GET", `${tenant}/candidates/${uuid}/detail-context`],
+  ["POST", `${tenant}/candidates/${uuid}/notes`],
+  ["PATCH", `${tenant}/candidates/${uuid}/tags`],
+  ["POST", `${tenant}/applications/${uuid}/stage`],
+  ["GET", `${tenant}/talent-pools`],
+  ["POST", `${tenant}/talent-pools`],
+  ["PATCH", `${tenant}/talent-pools/${uuid}`],
+  ["GET", `${tenant}/talent-pools/${uuid}/members`],
+  ["POST", `${tenant}/talent-pools/${uuid}/members`],
+  ["DELETE", `${tenant}/talent-pools/${uuid}/members/${uuid}`],
+  ["GET", `${tenant}/dictionaries`],
+  ["POST", `${tenant}/dictionaries`],
+  ["DELETE", `${tenant}/dictionaries/${uuid}`],
+  ["PATCH", `${tenant}/members/${uuid}`],
   ["GET", `${tenant}/members`],
   ["POST", `${tenant}/members`],
   ["DELETE", `${tenant}/members/${uuid}`],
@@ -119,17 +169,37 @@ export async function forwardRecruitmentRequest(
   for (const key of incoming.searchParams.keys()) {
     if (
       !(
-        path === "/dashboard-bootstrap"
-          ? ["tenant_id"]
-          : path.endsWith("/overview")
-          ? ["opening_id", "days"]
-          : /\/openings$/.test(path)
-            ? ["limit", "offset", "status"]
-            : /\/documents\//.test(path)
-              ? ["expected_revision"]
-              : path.endsWith("/cv-uploads")
-                ? ["limit", "offset", "opening_id"]
-                : ["limit", "offset"]
+        /\/openings\/[^/]+\/candidates$/.test(path)
+          ? [
+              "q",
+              "stage",
+              "source",
+              "location",
+              "alerts",
+              "min_score",
+              "min_experience",
+              "sort",
+              "direction",
+              "limit",
+              "offset",
+            ]
+          : path === "/dashboard-bootstrap"
+            ? ["tenant_id"]
+            : path.endsWith("/search")
+              ? ["q"]
+              : path.endsWith("/hiring-analytics")
+                ? ["days"]
+                : path.endsWith("/overview")
+                  ? ["opening_id", "days"]
+                  : /\/openings$/.test(path)
+                    ? ["limit", "offset", "status"]
+                    : /\/documents\//.test(path)
+                      ? ["expected_revision"]
+                      : path.endsWith("/cv-uploads")
+                        ? ["limit", "offset", "opening_id"]
+                        : path.endsWith("/detail-context")
+                          ? ["application_id"]
+                          : ["limit", "offset"]
       ).includes(key)
     )
       return error("INVALID_QUERY", "Unsupported query parameter.", 400);
@@ -141,7 +211,10 @@ export async function forwardRecruitmentRequest(
   const imapVerification =
     request.method === "POST" &&
     (path.endsWith("/mailboxes/imap") || path.endsWith("/imap-credentials"));
-  const applicationReview = /\/applications\/[^/]+(?:\/(?:match-results|review-decisions))?$/.test(path);
+  const applicationReview =
+    /\/applications\/[^/]+(?:\/(?:match-results|review-decisions))?$/.test(
+      path,
+    );
   const openingSave =
     (request.method === "POST" && /\/openings$/.test(path)) ||
     (request.method === "PATCH" && /\/openings\/[^/]+$/.test(path));
@@ -188,7 +261,17 @@ export async function forwardRecruitmentRequest(
       body,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(upload || jobFiles || imapVerification || applicationReview || openingSave ? 60000 : 15000),
+      signal: AbortSignal.timeout(
+        path.includes("/authoring/")
+          ? 180000
+          : upload ||
+              jobFiles ||
+              imapVerification ||
+              applicationReview ||
+              openingSave
+            ? 60000
+            : 15000,
+      ),
     });
     if (upstream.status === 204)
       return new Response(null, {
@@ -227,11 +310,24 @@ export async function forwardRecruitmentRequest(
         502,
       );
     }
-    const responseHeaders: Record<string, string> = { "Cache-Control": "no-store" };
-    if (process.env.NODE_ENV === "development" && path === "/dashboard-bootstrap") {
-      const timings = upstream.headers.get("Server-Timing")?.split(",").map(value => value.trim())
-        .filter(value => /^(auth_checkout|authentication|memberships|candidate_checkout|candidates|total);dur=\d+(?:\.\d+)?$/.test(value));
-      if (timings?.length) responseHeaders["Server-Timing"] = timings.join(", ");
+    const responseHeaders: Record<string, string> = {
+      "Cache-Control": "no-store",
+    };
+    if (
+      process.env.NODE_ENV === "development" &&
+      path === "/dashboard-bootstrap"
+    ) {
+      const timings = upstream.headers
+        .get("Server-Timing")
+        ?.split(",")
+        .map((value) => value.trim())
+        .filter((value) =>
+          /^(auth_checkout|authentication|memberships|candidate_checkout|candidates|total);dur=\d+(?:\.\d+)?$/.test(
+            value,
+          ),
+        );
+      if (timings?.length)
+        responseHeaders["Server-Timing"] = timings.join(", ");
     }
     return Response.json(await upstream.json(), {
       status: upstream.status,

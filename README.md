@@ -2,6 +2,8 @@
 
 Frontdesk is a Next.js dashboard for managing job openings, collecting CVs, and reviewing candidates. The frontend uses Better Auth for sign-in. The companion FastAPI service and worker handle recruitment workflows, including CV processing.
 
+The internal company workspace adds pipeline, talent pools, careers applications, interviews, rankings, company alerts, company email and analytics using the existing theme. Candidate details include application selection, hiring milestones, resume preview, screening/interview context, assessments, activity and HTML/JSON reports. Email connections are company-wide and require no job selection. Deploy with the companion backend through migration `0030_audited_stage_decisions`; consult its `docs/company-workspace.md` for setup, verification and remaining integrations. Database activation is currently deferred.
+
 ## Run locally
 
 The commands below use Node.js 26 and npm. For the companion backend, install Python 3.13, uv, and Docker Desktop.

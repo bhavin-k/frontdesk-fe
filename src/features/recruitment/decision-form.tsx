@@ -46,7 +46,9 @@ export function DecisionForm({
     (!evaluation || selectedRole?.opening_id === application.opening_id);
   const canSelect =
     !alreadyShortlisted &&
-    (!evaluation || selectedRole?.opening_status === "active");
+    (!evaluation ||
+      (selectedRole?.opening_status === "active" &&
+        selectedRole.opening_id === application.opening_id));
   const unavailable =
     busy || saved || (evaluation !== null && evaluation.state !== "completed");
   async function persist() {

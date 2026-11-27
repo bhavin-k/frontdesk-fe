@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/table";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
 import { useTheme } from "@/components/theme-provider";
+import { MemberRoleSelect } from "@/features/workspace/member-role";
 import { useAppearancePreference } from "@/components/appearance-provider";
 
 export function BusinessSettingsPage() {
@@ -194,7 +195,9 @@ export function TeamSettingsPage() {
                         </span>
                       )}
                     </TableCell>
-                    <TableCell>{t("workspace.role")}</TableCell>
+                    <TableCell>
+                      <MemberRoleSelect member={member} />
+                    </TableCell>
                     <TableCell className="text-right">
                       <Button
                         size="sm"

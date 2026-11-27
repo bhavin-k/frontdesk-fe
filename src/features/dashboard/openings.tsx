@@ -37,11 +37,9 @@ import {
   TableCard,
 } from "@/components/ui/table";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
-import {
-  OpeningActions,
-  OpeningStatusHint,
-  OpeningSetup,
-} from "./opening-management";
+import { OpeningActions, OpeningSetup } from "./opening-management";
+import { OpeningPublication } from "@/features/careers/publication-editor";
+import { RankingWeights } from "@/features/workspace/ranking";
 import { SectionBlock } from "@/components/section-block";
 import { Input } from "@/components/ui/input";
 import {
@@ -52,7 +50,6 @@ import { useOpeningDirectory } from "./opening-directory";
 import { OpeningUploadRow } from "./opening-upload-row";
 import type { IntakeRecord } from "@/features/recruitment/intake/types";
 import { OpeningMailbox } from "./opening-mailbox";
-import { displayTime } from "@/features/recruitment/api";
 
 export function OpeningsPage() {
   const { t } = useTranslation("dashboard");
@@ -351,7 +348,7 @@ export function NewOpeningPage() {
   );
 }
 
-export function OpeningDetail({ id }: { id: string }) {
+export function OpeningOverview({ id }: { id: string }) {
   const { t } = useTranslation(["dashboard", "recruitment"]);
   const { base } = useBusiness();
   const [offset, setOffset] = useState(0);
@@ -372,49 +369,12 @@ export function OpeningDetail({ id }: { id: string }) {
   );
   return (
     <div className="flex flex-col gap-6">
-      <PageIntro
-        title={opening.data?.title ?? t("dashboard:openings.detail")}
-        actions={
-          <Button
-            nativeButton={false}
-            variant="outline"
-            render={<Link href="/dashboard/openings" />}
-          >
-            <ArrowLeft data-icon="inline-start" />
-            {t("dashboard:openings.back")}
-          </Button>
-        }
-      />
       {opening.error && <ErrorNotice error={opening.error} />}
       {opening.isPending ? (
         <TableCardSkeleton />
       ) : (
         opening.data && (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <StatusBadge value={opening.data.status} />
-              <OpeningActions opening={opening.data} />
-            </div>
-            <OpeningStatusHint opening={opening.data} />
-            <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-              {[
-                opening.data.details?.department,
-                opening.data.details?.location,
-                opening.data.details?.employment_type,
-                opening.data.details?.application_deadline
-                  ? displayTime(opening.data.details.application_deadline)
-                  : null,
-              ]
-                .filter(Boolean)
-                .map((value, index) => (
-                  <span
-                    key={index}
-                    className="rounded-md border bg-card px-2 py-1"
-                  >
-                    {value}
-                  </span>
-                ))}
-            </div>
             {overview.data && (
               <div className="grid grid-cols-2 overflow-hidden rounded-2xl border bg-card md:grid-cols-4">
                 {(
@@ -476,11 +436,13 @@ export function OpeningDetail({ id }: { id: string }) {
                       </CardContent>
                     </Card>
                   )}
-                  <OpeningMailbox openingId={id} />
+                  <OpeningMailbox />
                 </>
               }
             />
             {notice && <p role="status">{notice}</p>}
+            <OpeningPublication openingId={id} />
+            <RankingWeights openingId={id} />
             <SectionBlock title={t("dashboard:openings.uploads")}>
               <TableCard>
                 <Table>
@@ -501,7 +463,11 @@ export function OpeningDetail({ id }: { id: string }) {
                         key={upload.upload_id}
                         upload={upload}
                         intake={intake.data?.items.find(
-                          (item) => item.upload_id === upload.upload_id,
+                          (item) =>
+                            item.upload_id === upload.upload_id ||
+                            item.uploads?.some(
+                              (child) => child.upload_id === upload.upload_id,
+                            ),
                         )}
                       />
                     ))}
@@ -556,3 +522,5 @@ export function ListPagination({
     </div>
   );
 }
+
+export { JobWorkspace as OpeningDetail } from "@/features/workspace/job-workspace";

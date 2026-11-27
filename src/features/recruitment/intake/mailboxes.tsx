@@ -22,7 +22,6 @@ import { StatusBadge } from "@/features/dashboard/ui";
 
 import { api, displayTime } from "../api";
 import type { Capabilities, Mailbox } from "./types";
-import type { Opening } from "../types";
 import { ImapConnectForm } from "./imap-connect-form";
 
 function methodLabel(method: Mailbox["connection_method"]) {
@@ -51,9 +50,7 @@ function MailboxCard({
   row,
   base,
   onChanged,
-  openingOptions = [],
 }: {
-  openingOptions?: Pick<Opening, "id" | "title">[];
   row: Mailbox;
   base: string;
   onChanged: () => void;
@@ -131,7 +128,6 @@ function MailboxCard({
         body: JSON.stringify({
           expected_generation: row.generation,
           folder_id: form.get("folder"),
-          opening_id: form.get("opening") || row.opening_id,
           activate: true,
         }),
       });
@@ -178,10 +174,7 @@ function MailboxCard({
           <dt className="mb-1 text-sm text-muted-foreground">
             {t("design.sendsCVsTo")}
           </dt>
-          <dd className="text-sm font-medium">
-            {openingOptions.find((item) => item.id === row.opening_id)?.title ??
-              row.opening_id}
-          </dd>
+          <dd className="text-sm font-medium">{copy.companyScope}</dd>
         </div>
         <div>
           <dt className="mb-1 text-sm text-muted-foreground">{copy.cutoff}</dt>
@@ -236,29 +229,6 @@ function MailboxCard({
         <form onSubmit={configure}>
           <fieldset disabled={busy || folders.length === 0}>
             <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor={`mail-opening-${row.id}`}>
-                  {copy.opening}
-                </FieldLabel>
-                <NativeSelect
-                  id={`mail-opening-${row.id}`}
-                  name="opening"
-                  defaultValue={row.opening_id}
-                >
-                  {!openingOptions.some(
-                    (opening) => opening.id === row.opening_id,
-                  ) && (
-                    <NativeSelectOption value={row.opening_id}>
-                      {row.opening_id}
-                    </NativeSelectOption>
-                  )}
-                  {openingOptions.map((opening) => (
-                    <NativeSelectOption key={opening.id} value={opening.id}>
-                      {opening.title}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </Field>
               <Field>
                 <FieldLabel htmlFor={`folder-${row.id}`}>
                   {copy.sourceFolder}
@@ -344,30 +314,17 @@ function MailboxCard({
 
 export function Mailboxes({
   base,
-  openingId,
-  openingOptions = [],
   rows,
   capabilities,
   onChanged,
 }: {
   base: string;
-  openingId?: string;
-  openingOptions?: Pick<Opening, "id" | "title">[];
   rows: Mailbox[];
   capabilities: Capabilities;
   onChanged: () => void;
 }) {
   const { t } = useTranslation("dashboard");
-  const [selectedOpening, setSelectedOpening] = useState("");
-  const chosenOpening = openingOptions.some(
-    (opening) => opening.id === selectedOpening,
-  )
-    ? selectedOpening
-    : openingOptions.length === 1
-      ? openingOptions[0].id
-      : openingOptions.length === 0
-        ? openingId
-        : undefined;
+  const hasConnection = rows.some((row) => row.status !== "disconnected");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showImap, setShowImap] = useState(false);
@@ -380,7 +337,7 @@ export function Mailboxes({
     try {
       const row = await api<Mailbox>(`${base}/mailboxes`, {
         method: "POST",
-        body: JSON.stringify({ provider, opening_id: chosenOpening }),
+        body: JSON.stringify({ provider }),
       });
       if (!row.authorization_url) throw new Error(copy.authorizationFailed);
       navigateToAuthorization(row.authorization_url);
@@ -398,13 +355,7 @@ export function Mailboxes({
         </p>
       </div>
       {rows.map((row) => (
-        <MailboxCard
-          key={row.id}
-          row={row}
-          openingOptions={openingOptions}
-          base={base}
-          onChanged={onChanged}
-        />
+        <MailboxCard key={row.id} row={row} base={base} onChanged={onChanged} />
       ))}
       <Card className="border-dashed bg-card/40">
         <CardHeader>
@@ -417,28 +368,9 @@ export function Mailboxes({
               <AlertDescription>{copy.fakeNotice}</AlertDescription>
             </Alert>
           )}
-          {openingOptions.length > 1 && (
-            <Field>
-              <FieldLabel htmlFor="connect-opening">{copy.opening}</FieldLabel>
-              <NativeSelect
-                id="connect-opening"
-                value={selectedOpening}
-                onChange={(event) => setSelectedOpening(event.target.value)}
-              >
-                <NativeSelectOption value="">
-                  {copy.chooseOpening}
-                </NativeSelectOption>
-                {openingOptions.map((opening) => (
-                  <NativeSelectOption key={opening.id} value={opening.id}>
-                    {opening.title}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Field>
-          )}
-          {!chosenOpening && (
+          {hasConnection && (
             <p className="text-sm text-muted-foreground">
-              {copy.openingRequired}
+              {copy.companyConnectionExists}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -446,7 +378,7 @@ export function Mailboxes({
               <Button
                 key={provider.connection_method}
                 variant="outline"
-                disabled={!chosenOpening || busy || !provider.configured}
+                disabled={hasConnection || busy || !provider.configured}
                 title={!provider.configured ? copy.providerSetup : undefined}
                 onClick={() =>
                   provider.connection_method === "imap"
@@ -459,14 +391,13 @@ export function Mailboxes({
             ))}
           </div>
           {showImap &&
-            chosenOpening &&
+            !hasConnection &&
             capabilities.items.some(
               (provider) =>
                 provider.connection_method === "imap" && provider.configured,
             ) && (
               <ImapConnectForm
                 base={base}
-                openingId={chosenOpening}
                 rows={rows}
                 onChanged={onChanged}
                 onDone={() => {

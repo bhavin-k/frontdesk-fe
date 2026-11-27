@@ -5,18 +5,15 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ArrowLeft } from "lucide-react";
 import {
   api,
   candidatePagePath,
-  displayTime,
   isProcessing,
 } from "@/features/recruitment/api";
 import type { Page, Upload } from "@/features/recruitment/types";
 import type {
   Candidate,
   CandidateSummary,
-  Resume,
 } from "@/features/recruitment/intake/types";
 import { ApplicationReview } from "@/features/recruitment/application-review";
 import { CandidateContactDetails } from "@/features/recruitment/candidate-contact-details";
@@ -49,7 +46,6 @@ import {
   TableCell,
   TableCard,
 } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
 
 export function CandidatesPage() {
@@ -158,9 +154,9 @@ export function CandidatesPage() {
   );
 }
 
-function CandidateContactCard({ candidate }: { candidate: Candidate }) {
+export function CandidateContactCard({ candidate }: { candidate: Candidate }) {
   const { t } = useTranslation(["intake", "dashboard"]);
-  const { base } = useBusiness();
+  const { base, business } = useBusiness();
   const query = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -178,6 +174,7 @@ function CandidateContactCard({ candidate }: { candidate: Candidate }) {
           name: form.get("name") || null,
           email: form.get("email") || null,
           mobile: form.get("mobile") || null,
+          linkedin_url: form.get("linkedin_url") || null,
           reason: form.get("reason"),
         }),
       });
@@ -201,33 +198,43 @@ function CandidateContactCard({ candidate }: { candidate: Candidate }) {
           <form onSubmit={submit}>
             <fieldset disabled={busy}>
               <FieldGroup>
-                {(["name", "email", "mobile"] as const).map((field) => (
-                  <Field key={field}>
-                    <FieldLabel htmlFor={`contact-${field}`}>
-                      {t(field)}
-                    </FieldLabel>
-                    <Input
-                      id={`contact-${field}`}
-                      name={field}
-                      type={
-                        field === "email"
-                          ? "email"
-                          : field === "mobile"
-                            ? "tel"
-                            : "text"
-                      }
-                      maxLength={
-                        field === "email" ? 320 : field === "mobile" ? 40 : 200
-                      }
-                      defaultValue={
-                        (field === "mobile"
-                          ? (candidate.profile.phone ??
-                            candidate.profile.mobile)
-                          : candidate.profile[field]) ?? ""
-                      }
-                    />
-                  </Field>
-                ))}
+                {(["name", "email", "mobile", "linkedin_url"] as const).map(
+                  (field) => (
+                    <Field key={field}>
+                      <FieldLabel htmlFor={`contact-${field}`}>
+                        {t(field)}
+                      </FieldLabel>
+                      <Input
+                        id={`contact-${field}`}
+                        name={field}
+                        type={
+                          field === "email"
+                            ? "email"
+                            : field === "mobile"
+                              ? "tel"
+                              : field === "linkedin_url"
+                                ? "url"
+                                : "text"
+                        }
+                        maxLength={
+                          field === "email"
+                            ? 320
+                            : field === "mobile"
+                              ? 40
+                              : field === "linkedin_url"
+                                ? 500
+                                : 200
+                        }
+                        defaultValue={
+                          (field === "mobile"
+                            ? (candidate.profile.phone ??
+                              candidate.profile.mobile)
+                            : candidate.profile[field]) ?? ""
+                        }
+                      />
+                    </Field>
+                  ),
+                )}
                 <Field>
                   <FieldLabel htmlFor="contact-reason">
                     {t("reason")}
@@ -263,15 +270,17 @@ function CandidateContactCard({ candidate }: { candidate: Candidate }) {
         ) : (
           <>
             <CandidateContactDetails profile={candidate.profile} />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="self-start"
-              onClick={() => setEditing(true)}
-            >
-              {t("editContacts")}
-            </Button>
+            {business?.role !== "viewer" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="self-start"
+                onClick={() => setEditing(true)}
+              >
+                {t("editContacts")}
+              </Button>
+            )}
           </>
         )}
       </CardContent>
@@ -279,7 +288,7 @@ function CandidateContactCard({ candidate }: { candidate: Candidate }) {
   );
 }
 
-function CurrentMatch({ uploadId }: { uploadId: string }) {
+export function CurrentMatch({ uploadId }: { uploadId: string }) {
   const { base } = useBusiness();
   const query = useQueryClient();
   const [refresh, setRefresh] = useState(0);
@@ -302,167 +311,4 @@ function CurrentMatch({ uploadId }: { uploadId: string }) {
   );
 }
 
-export function CandidateDetailPage({ id }: { id: string }) {
-  const { t } = useTranslation(["dashboard", "intake"]);
-  const { base } = useBusiness();
-  const [offset, setOffset] = useState(0);
-  const person = useResource<CandidateSummary>(`/candidates/${id}`);
-  const history = useResource<Page<Resume>>(
-    `/candidates/${id}/resumes?limit=20&offset=${offset}`,
-  );
-  return (
-    <div className="flex flex-col gap-6">
-      <PageIntro
-        title={person.data?.profile.name ?? t("candidates.profile")}
-        actions={
-          <Button
-            nativeButton={false}
-            variant="outline"
-            render={<Link href="/dashboard/candidates" />}
-          >
-            <ArrowLeft data-icon="inline-start" />
-            {t("candidates.back")}
-          </Button>
-        }
-      />
-      {person.error && <ErrorNotice error={person.error} />}
-      {person.isPending ? (
-        <TableCardSkeleton />
-      ) : (
-        person.data && (
-          <Tabs defaultValue="match" className="flex flex-col gap-6">
-            <TabsList>
-              <TabsTrigger value="match">
-                {t("candidates.evidence")}
-              </TabsTrigger>
-              <TabsTrigger value="profile">
-                {t("candidates.profile")}
-              </TabsTrigger>
-              <TabsTrigger value="history">
-                {t("candidates.resumes")}
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="match">
-              {person.data.latest_upload_id ? (
-                <CurrentMatch uploadId={person.data.latest_upload_id} />
-              ) : (
-                <EmptyState
-                  title={t("candidates.noScore")}
-                  description={t("review.description")}
-                />
-              )}
-            </TabsContent>
-            <TabsContent value="profile">
-              <div className="grid items-start gap-6 xl:grid-cols-2">
-                <CandidateContactCard
-                  key={`${person.data.id}:${person.data.contact_revision}`}
-                  candidate={person.data}
-                />
-                <div className="flex min-w-0 flex-col gap-6">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>{t("candidates.professional")}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-all text-xs leading-relaxed">
-                        {JSON.stringify(person.data.profile, null, 2)}
-                      </pre>
-                    </CardContent>
-                  </Card>
-                  {person.data.contact_history?.length ? (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>{t("intake:contactHistory")}</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <ul className="flex flex-col gap-4">
-                          {person.data.contact_history.map((revision) => (
-                            <li key={revision.revision}>
-                              <p className="text-xs text-muted-foreground">
-                                {t("intake:revision")} {revision.revision} ·{" "}
-                                {displayTime(revision.created_at)}
-                              </p>
-                              <p className="text-sm">{revision.reason}</p>
-                            </li>
-                          ))}
-                        </ul>
-                      </CardContent>
-                    </Card>
-                  ) : null}
-                </div>
-              </div>
-            </TabsContent>
-            <TabsContent value="history">
-              {history.error ? (
-                <ErrorNotice error={history.error} />
-              ) : (
-                <>
-                  <TableCard>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>{t("intake:received")}</TableHead>
-                          <TableHead>{t("candidates.status")}</TableHead>
-                          <TableHead />
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {history.data?.items.map((resume) => (
-                          <TableRow key={resume.id}>
-                            <TableCell>
-                              {displayTime(resume.source_received_at)}
-                            </TableCell>
-                            <TableCell>
-                              {resume.current
-                                ? t("candidates.current")
-                                : resume.version}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-2">
-                                <Button
-                                  nativeButton={false}
-                                  size="sm"
-                                  variant="outline"
-                                  render={
-                                    <Link
-                                      href={`/dashboard/review/${resume.upload_id}`}
-                                    />
-                                  }
-                                >
-                                  {t("review.view")}
-                                </Button>
-                                <Button
-                                  nativeButton={false}
-                                  size="sm"
-                                  variant="ghost"
-                                  render={
-                                    <a
-                                      href={`/api/recruitment${base}/cv-uploads/${resume.upload_id}/file`}
-                                      download
-                                      aria-label={t("intake:original")}
-                                    />
-                                  }
-                                >
-                                  {t("intake:original")}
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </TableCard>
-                  <ListPagination
-                    offset={offset}
-                    count={history.data?.items.length ?? 0}
-                    onChange={setOffset}
-                  />
-                </>
-              )}
-            </TabsContent>
-          </Tabs>
-        )
-      )}
-    </div>
-  );
-}
+export { CandidateDetailPage } from "@/features/workspace/candidate-detail";

@@ -1,3 +1,5 @@
+import type { Application } from "../types";
+
 export type Mailbox = {
   id: string;
   provider: "gmail" | "microsoft";
@@ -5,7 +7,8 @@ export type Mailbox = {
   enabled: boolean;
   email: string | null;
   status: string;
-  opening_id: string;
+  opening_id: null;
+  scope: "company";
   folder_id: string;
   generation: number;
   intake_started_at: string | null;
@@ -32,6 +35,13 @@ export type IntakeRecord = {
   status: string;
   upload_id: string | null;
   application_id: string | null;
+  candidate_id: string | null;
+  uploads: {
+    upload_id: string;
+    opening_id: string | null;
+    application_id: string | null;
+    status: string;
+  }[];
   processing_status: string | null;
   failure_code: string | null;
   review_reason: string | null;
@@ -39,11 +49,12 @@ export type IntakeRecord = {
 export type Candidate = {
   id: string;
   contact_revision: number;
-  profile: {
+  profile: Application["profile"] & {
     name: string | null;
     email: string | null;
     phone?: string | null;
     mobile?: string | null;
+    linkedin_url?: string | null;
     [key: string]: unknown;
   };
   contact_history?: {

@@ -1,4 +1,4 @@
-import { FuturePage } from "@/features/dashboard/future";
+import { InterviewerPreferences } from "@/features/workspace/interviewer-preferences";
 export default function Page() {
-  return <FuturePage kind="interviewer" />;
+  return <InterviewerPreferences />;
 }

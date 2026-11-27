@@ -15,6 +15,7 @@ import {
   Blocks,
   Settings,
   ConciergeBell,
+  Mail,
 } from "lucide-react";
 import { DashboardToolbar, ReviewCount } from "./dashboard-toolbar";
 import {
@@ -46,12 +47,17 @@ const groups = [
       ["openings", "/dashboard/openings", BriefcaseBusiness],
       ["candidates", "/dashboard/candidates", Users],
       ["review", "/dashboard/review", ClipboardCheck],
+      ["pipeline", "/dashboard/pipeline", Blocks],
+      ["pools", "/dashboard/talent-pools", Users],
+      ["analytics", "/dashboard/analytics", Blocks],
+      ["email", "/dashboard/email", Mail],
     ],
   },
   {
     name: "screening",
     items: [
       ["interviews", "/dashboard/interviews", CalendarDays],
+      ["questions", "/dashboard/question-studio", ClipboardCheck],
       ["calls", "/dashboard/screening-calls", Phone],
       ["interviewer", "/dashboard/interviewer-settings", SlidersHorizontal],
     ],
@@ -60,6 +66,7 @@ const groups = [
     name: "workspace",
     items: [
       ["integrations", "/dashboard/integrations", Blocks],
+      ["alerts", "/dashboard/alerts", ClipboardCheck],
       ["settings", "/dashboard/settings/business", Settings],
     ],
   },

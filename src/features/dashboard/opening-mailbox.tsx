@@ -8,13 +8,13 @@ import type { Mailbox } from "@/features/recruitment/intake/types";
 import { displayTime } from "@/features/recruitment/api";
 import { ErrorNotice, StatusBadge, useResource } from "./ui";
 
-export function OpeningMailbox({ openingId }: { openingId: string }) {
+export function OpeningMailbox() {
   const { t } = useTranslation("dashboard");
   const mailboxes = useResource<Page<Mailbox>>("/mailboxes?limit=100", {
     poll: 30000,
   });
   const rows =
-    mailboxes.data?.items.filter((row) => row.opening_id === openingId) ?? [];
+    mailboxes.data?.items.filter((row) => row.status !== "disconnected") ?? [];
   return (
     <Card>
       <CardHeader>

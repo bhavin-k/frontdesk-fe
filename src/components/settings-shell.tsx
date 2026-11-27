@@ -12,12 +12,20 @@ export function SettingsShell({ children }: { children: ReactNode }) {
     <div className="flex flex-col gap-6">
       <PageHeader title={t("settings.title")} />
       <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-8">
-      <nav
-        className="flex flex-wrap gap-1 md:w-56 md:shrink-0 md:flex-col"
-        aria-label={t("settings.title")}
-      >
-        {(["business", "team", "retention", "account", "appearance"] as const).map(
-          (key) => (
+        <nav
+          className="flex flex-wrap gap-1 md:w-56 md:shrink-0 md:flex-col"
+          aria-label={t("settings.title")}
+        >
+          {(
+            [
+              "business",
+              "team",
+              "retention",
+              "dictionaries",
+              "account",
+              "appearance",
+            ] as const
+          ).map((key) => (
             <Link
               key={key}
               href={`/dashboard/settings/${key}`}
@@ -30,10 +38,9 @@ export function SettingsShell({ children }: { children: ReactNode }) {
             >
               {t(`settings.${key}`)}
             </Link>
-          ),
-        )}
-      </nav>
-      <div className="min-w-0 flex-1">{children}</div>
+          ))}
+        </nav>
+        <div className="min-w-0 flex-1">{children}</div>
       </div>
     </div>
   );

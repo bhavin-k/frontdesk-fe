@@ -24,7 +24,6 @@ function isVerified(row: Mailbox) {
 
 export function ImapConnectForm({
   base,
-  openingId,
   mailbox,
   rows,
   onChanged,
@@ -32,7 +31,6 @@ export function ImapConnectForm({
   onCancel,
 }: {
   base: string;
-  openingId?: string;
   mailbox?: Mailbox;
   rows?: Mailbox[];
   onChanged: () => void;
@@ -49,9 +47,11 @@ export function ImapConnectForm({
   const saved =
     unconfirmed &&
     (mailbox
-      ? isVerified(mailbox) && mailbox.generation > (unconfirmed.generation ?? 0)
+      ? isVerified(mailbox) &&
+        mailbox.generation > (unconfirmed.generation ?? 0)
       : rows?.some(
-          (row) => isVerified(row) && row.email?.toLowerCase() === unconfirmed.email,
+          (row) =>
+            isVerified(row) && row.email?.toLowerCase() === unconfirmed.email,
         ));
   useEffect(() => {
     if (saved) onDone();
@@ -63,14 +63,18 @@ export function ImapConnectForm({
     setUnconfirmed(null);
     const form = event.currentTarget;
     const values = new FormData(form);
-    const address = String(values.get("email") ?? "").trim().toLowerCase();
+    const address = String(values.get("email") ?? "")
+      .trim()
+      .toLowerCase();
     const password = form.elements.namedItem(
       "app_password",
     ) as HTMLInputElement;
     password.value = "";
     if (
       !mailbox &&
-      rows?.some((row) => isVerified(row) && row.email?.toLowerCase() === address)
+      rows?.some(
+        (row) => isVerified(row) && row.email?.toLowerCase() === address,
+      )
     ) {
       onDone();
       return;
@@ -81,7 +85,6 @@ export function ImapConnectForm({
         ? { expected_generation: mailbox.generation }
         : {
             email: values.get("email"),
-            opening_id: openingId,
           }),
     });
     setBusy(true);
@@ -94,7 +97,9 @@ export function ImapConnectForm({
     } catch (cause) {
       if (
         cause instanceof ApiError &&
-        ["API_UNAVAILABLE", "CONNECTION_LOST", "INVALID_RESPONSE"].includes(cause.code)
+        ["API_UNAVAILABLE", "CONNECTION_LOST", "INVALID_RESPONSE"].includes(
+          cause.code,
+        )
       ) {
         setUnconfirmed({ email: address, generation: mailbox?.generation });
         setError(copy.imapVerifyUnconfirmed);

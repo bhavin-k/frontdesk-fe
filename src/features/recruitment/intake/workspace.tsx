@@ -26,7 +26,6 @@ type Data = {
 
 export function IntakeWorkspace({
   base,
-  openingId,
   view,
   onOpenUpload,
 }: {
@@ -111,7 +110,6 @@ export function IntakeWorkspace({
             <>
               <Mailboxes
                 base={base}
-                openingId={openingId}
                 rows={data.mailboxes}
                 capabilities={data.capabilities}
                 onChanged={onChanged}

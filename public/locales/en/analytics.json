@@ -1,0 +1,15 @@
+{
+  "title": "Hiring analytics",
+  "description": "Track retained applications, interview outcomes and public application sources.",
+  "scope": "Stage counts show current retained applications, not historical funnel conversion. Upload and source trends cover the selected period. Openings and sources show the top 100.",
+  "period": "Trend period",
+  "days": "{{count}} days",
+  "applications": "Applications",
+  "stage": "Current stage",
+  "openings": "Applications by opening",
+  "uploads": "CV uploads by day (IST)",
+  "sources": "Public application sources",
+  "interviews": "Interview outcomes",
+  "empty": "No records in this view",
+  "export": "Export aggregate CSV"
+}

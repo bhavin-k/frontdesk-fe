@@ -1,0 +1,11 @@
+{
+  "previous": "Previous",
+  "next": "Next",
+  "alerts": "Company alerts",
+  "alertsDescription": "Review alerts raised for your company's candidates.",
+  "markRead": "Mark as read",
+  "read": "Read",
+  "unread": "Unread",
+  "viewCandidate": "Review candidate",
+  "noAlerts": "No company alerts"
+}
