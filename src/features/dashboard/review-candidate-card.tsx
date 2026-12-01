@@ -11,37 +11,35 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ApplicationReview } from "@/features/recruitment/application-review";
-import type { MatchResponse, Upload } from "@/features/recruitment/types";
+import type { Upload } from "@/features/recruitment/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBusiness } from "./business-context";
 import { ErrorNotice, StatusBadge, useResource } from "./ui";
 import { CandidateAvatar } from "./latest-candidates";
 
+export type ReviewQueueApplication = {
+  id: string;
+  candidate_id: string;
+  name: string | null;
+  upload_id: string | null;
+  status: string;
+  // Card fields computed by the review queue endpoint, so cards make no requests of their own.
+  summary: {
+    opening_title: string | null;
+    score: number | null;
+    recommendation: string | null;
+    reason: string | null;
+  } | null;
+};
+
 export function ReviewCandidateCard({
   application,
 }: {
-  application: {
-    id: string;
-    name: string | null;
-    status: string;
-    upload_id: string | null;
-  };
+  application: ReviewQueueApplication;
 }) {
   const { t } = useTranslation("dashboard");
-  const assessment = useResource<MatchResponse>(
-    `/applications/${application.id}/match-results`,
-  );
-  const evaluation = assessment.data?.evaluation;
-  const role =
-    evaluation?.roles.find(
-      (item) => item.id === evaluation.recommended_assessment_id,
-    ) ?? evaluation?.roles[0];
-  const legacy = assessment.data?.result;
-  const score = role
-    ? role.score
-    : legacy && "score" in legacy
-      ? legacy.score
-      : null;
+  const summary = application.summary;
+  const score = summary?.score ?? null;
   const [decision, setDecision] = useState<"shortlist" | "reject" | null>(null);
   return (
     <article className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card px-5 py-5">
@@ -51,24 +49,18 @@ export function ReviewCandidateCard({
           <span className="font-semibold">
             {application.name ?? t("candidates.unknown")}
           </span>
-          {role && (
+          {summary?.opening_title && (
             <span className="ml-2 text-muted-foreground">
-              {role.opening_title}
+              {summary.opening_title}
             </span>
           )}
         </p>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">
-          {role?.reason ?? evaluation?.reason ?? legacy?.reason}
+          {summary?.reason}
         </p>
-        {assessment.error && (
-          <ErrorNotice
-            error={assessment.error}
-            retry={() => void assessment.refetch()}
-          />
-        )}
       </div>
       <div className="flex min-w-40 flex-col items-start gap-1">
-        <StatusBadge value={role?.recommendation ?? application.status} />
+        <StatusBadge value={summary?.recommendation ?? application.status} />
         <span className="text-sm font-semibold">
           {score == null
             ? t("candidates.noScore")

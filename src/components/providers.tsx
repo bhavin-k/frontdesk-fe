@@ -14,7 +14,8 @@ export function Providers({ children }: { children: ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { retry: 1, staleTime: 10000, refetchOnWindowFocus: false },
+          // 30s: polled lists refresh themselves, and changes invalidate their own keys.
+          queries: { retry: 1, staleTime: 30000, refetchOnWindowFocus: false },
         },
       }),
   );

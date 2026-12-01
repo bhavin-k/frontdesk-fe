@@ -38,7 +38,12 @@ export function EmailIntakePage() {
   const [offset, setOffset] = useState(0);
   const intake = useResource<Page<IntakeRecord>>(
     `/mail-intake?limit=20&offset=${offset}`,
-    { poll: true },
+    {
+      poll: (data) =>
+        data?.items.some((item) => ["queued", "processing", "retry_wait"].includes(item.status))
+          ? 5000
+          : 30000,
+    },
   );
   return (
     <div className="flex flex-col gap-6">
@@ -146,7 +151,7 @@ export function IdentityReviewsPage() {
   const [offset, setOffset] = useState(0);
   const reviews = useResource<Page<IdentityCase>>(
     `/identity-reviews?limit=20&offset=${offset}`,
-    { poll: true },
+    { poll: 30000 },
   );
   return (
     <div className="flex flex-col gap-6">

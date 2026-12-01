@@ -29,7 +29,10 @@ export function IntegrationsPage() {
   const { base } = useBusiness();
   const query = useQueryClient();
   const mailboxes = useResource<Page<Mailbox>>("/mailboxes?limit=100", {
-    poll: true,
+    poll: (data) =>
+      data?.items.some((item) => ["queued", "running", "retry_wait"].includes(item.sync_status))
+        ? 5000
+        : 60000,
   });
   const capabilities = useResource<Capabilities>("/mailbox-providers");
   return (

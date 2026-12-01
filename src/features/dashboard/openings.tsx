@@ -9,6 +9,7 @@ import { Plus, ArrowLeft, BriefcaseBusiness, Search } from "lucide-react";
 import { OpeningForm } from "@/features/recruitment/opening-form";
 import { CVUpload } from "@/features/recruitment/cv-upload";
 import type { Opening, Page, Upload } from "@/features/recruitment/types";
+import { isProcessing } from "@/features/recruitment/api";
 import { useBusiness } from "./business-context";
 import { cn } from "@/lib/utils";
 import type { OverviewData } from "./overview";
@@ -357,7 +358,10 @@ export function OpeningOverview({ id }: { id: string }) {
   const opening = useResource<Opening>(`/openings/${id}`, { poll: 30000 });
   const files = useResource<Page<Upload>>(
     `/cv-uploads?opening_id=${id}&limit=20&offset=${offset}`,
-    { poll: true },
+    {
+      poll: (data) =>
+        data?.items.some((item) => isProcessing(item.status)) ? 5000 : 30000,
+    },
   );
   const [notice, setNotice] = useState("");
   const intake = useResource<Page<IntakeRecord>>("/mail-intake?limit=100", {

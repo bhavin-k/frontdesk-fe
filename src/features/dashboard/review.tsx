@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ReviewCandidateCard } from "./review-candidate-card";
+import {
+  ReviewCandidateCard,
+  type ReviewQueueApplication,
+} from "./review-candidate-card";
 import { ArrowLeft } from "lucide-react";
 import { ApplicationReview } from "@/features/recruitment/application-review";
 import { isProcessing } from "@/features/recruitment/api";
@@ -27,20 +30,16 @@ import { ListPagination } from "./openings";
 
 type Queue = {
   uploads: Upload[];
-  applications: {
-    id: string;
-    candidate_id: string;
-    name: string | null;
-    upload_id: string | null;
-    status: string;
-  }[];
+  applications: ReviewQueueApplication[];
   identity_review_ids: string[];
 };
 export function ReviewQueuePage() {
   const { t } = useTranslation("dashboard");
   const [offset, setOffset] = useState(0);
+  // The queue changes when CVs finish processing or someone else decides; 30s is enough,
+  // and this page's own decisions refresh it straight away.
   const queue = useResource<Queue>(`/review-queue?limit=20&offset=${offset}`, {
-    poll: true,
+    poll: 30000,
   });
   return (
     <div className="flex flex-col gap-6">

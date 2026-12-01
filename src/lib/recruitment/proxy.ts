@@ -3,6 +3,8 @@ import { apiOrigin, readBody } from "./http";
 const uuid =
   "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 const tenant = `/tenants/${uuid}`;
+const SERVER_TIMING_METRIC =
+  /(?:^|,)\s*([a-z_]+;dur=\d+(?:\.\d+)?(?:;desc="\d+ queries, \d+ transactions")?)(?=\s*(?:,|$))/g;
 const rules = [
   ["GET", "/me"],
   ["GET", "/dashboard-bootstrap"],
@@ -10,6 +12,7 @@ const rules = [
   ["GET", tenant],
   ["GET", `${tenant}/overview`],
   ["GET", `${tenant}/openings`],
+  ["GET", `${tenant}/openings/directory`],
   ["POST", `${tenant}/openings`],
   ["GET", `${tenant}/openings/${uuid}`],
   ["GET", `${tenant}/openings/${uuid}/candidates`],
@@ -48,6 +51,7 @@ const rules = [
   ["GET", `${tenant}/applications/${uuid}/role-assessments/${uuid}`],
   ["POST", `${tenant}/applications/${uuid}/review-decisions`],
   ["GET", `${tenant}/review-queue`],
+  ["GET", `${tenant}/review-queue/summary`],
   ["GET", `${tenant}/screening-requests`],
   ["GET", `${tenant}/screening-requests/${uuid}`],
   ["POST", `${tenant}/screening-requests/${uuid}/actions`],
@@ -90,6 +94,7 @@ const rules = [
   ["POST", `${tenant}/candidates/${uuid}/applications`],
   ["GET", `${tenant}/candidates/${uuid}/activity`],
   ["GET", `${tenant}/candidates/${uuid}/detail-context`],
+  ["GET", `${tenant}/candidates/${uuid}/workspace`],
   ["POST", `${tenant}/candidates/${uuid}/notes`],
   ["PATCH", `${tenant}/candidates/${uuid}/tags`],
   ["POST", `${tenant}/applications/${uuid}/stage`],
@@ -128,6 +133,8 @@ export async function forwardRecruitmentRequest(
   segments: string[],
   options: ProxyOptions,
 ): Promise<Response> {
+  const diagnostics = process.env.NODE_ENV === "development";
+  const started = diagnostics ? performance.now() : 0;
   if (!options.token)
     return error("UNAUTHENTICATED", "Sign in to continue.", 401);
   const path = `/${segments.join("/")}`;
@@ -197,9 +204,12 @@ export async function forwardRecruitmentRequest(
                       ? ["expected_revision"]
                       : path.endsWith("/cv-uploads")
                         ? ["limit", "offset", "opening_id"]
-                        : path.endsWith("/detail-context")
+                        : path.endsWith("/detail-context") ||
+                            path.endsWith("/workspace")
                           ? ["application_id"]
-                          : ["limit", "offset"]
+                          : /^\/tenants\/[^/]+\/candidates$/.test(path)
+                            ? ["limit", "offset", "opening_id"]
+                            : ["limit", "offset"]
       ).includes(key)
     )
       return error("INVALID_QUERY", "Unsupported query parameter.", 400);
@@ -313,23 +323,17 @@ export async function forwardRecruitmentRequest(
     const responseHeaders: Record<string, string> = {
       "Cache-Control": "no-store",
     };
-    if (
-      process.env.NODE_ENV === "development" &&
-      path === "/dashboard-bootstrap"
-    ) {
-      const timings = upstream.headers
-        .get("Server-Timing")
-        ?.split(",")
-        .map((value) => value.trim())
-        .filter((value) =>
-          /^(auth_checkout|authentication|memberships|candidate_checkout|candidates|total);dur=\d+(?:\.\d+)?$/.test(
-            value,
-          ),
-        );
-      if (timings?.length)
-        responseHeaders["Server-Timing"] = timings.join(", ");
+    const payload: unknown = await upstream.json();
+    if (diagnostics) {
+      const upstreamTiming = upstream.headers.get("Server-Timing") ?? "";
+      const timings = Array.from(
+        upstreamTiming.matchAll(SERVER_TIMING_METRIC),
+        ([, metric]) => metric,
+      );
+      timings.push(`proxy;dur=${(performance.now() - started).toFixed(1)}`);
+      responseHeaders["Server-Timing"] = timings.join(", ");
     }
-    return Response.json(await upstream.json(), {
+    return Response.json(payload, {
       status: upstream.status,
       headers: responseHeaders,
     });

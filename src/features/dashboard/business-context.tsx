@@ -37,6 +37,8 @@ type BusinessContext = {
   business: Membership | null;
   base: string | null;
   userId: string;
+  /** Display name from the server-checked session, so pages need no extra session request. */
+  userName: string;
   pending: boolean;
   error: Error | null;
   refresh: () => void;
@@ -101,11 +103,13 @@ function CreateBusiness({ onCreated }: { onCreated: (id: string) => void }) {
 
 export function BusinessProvider({
   userId,
+  userName = "",
   initialBusinessId,
   initialIdentity,
   children,
 }: {
   userId: string;
+  userName?: string;
   initialBusinessId?: string;
   initialIdentity?: Identity;
   children: ReactNode;
@@ -119,7 +123,8 @@ export function BusinessProvider({
     queryKey: ["identity", userId],
     queryFn: ({ signal }) => api<Identity>("/me", {}, signal),
     initialData: initialIdentity?.user_id === userId ? initialIdentity : undefined,
-    staleTime: 30000,
+    // Memberships rarely change; creating or switching a business refreshes this explicitly.
+    staleTime: 5 * 60 * 1000,
   });
   const memberships = identity.data?.memberships ?? [];
   const business = selected
@@ -145,6 +150,7 @@ export function BusinessProvider({
         business,
         base: business ? tenantPath(business.tenant_id) : null,
         userId,
+        userName,
         pending: identity.isPending,
         error: identity.error,
         refresh: () => {

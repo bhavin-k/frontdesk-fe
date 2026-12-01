@@ -42,7 +42,12 @@ import {
   CandidateContactCard,
   CurrentMatch,
 } from "@/features/dashboard/candidates";
-import { displayTime } from "@/features/recruitment/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  api,
+  displayTime,
+  recruitmentQueryKey,
+} from "@/features/recruitment/api";
 import type {
   CandidateSummary,
   Resume,
@@ -505,9 +510,79 @@ function downloadReport(
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+type CandidateWorkspace = {
+  person: CandidateSummary;
+  applications: Page<HiringApplication>;
+  application_id: string | null;
+  context: unknown;
+  rankings: Page<Ranking> | null;
+  match: MatchResponse | null;
+  activity: Activity;
+};
+
+/**
+ * Loads the candidate page's first data in one request and seeds the per-part caches the
+ * page components read, so they don't fetch one after another on first load. Later
+ * refreshes still use the per-part endpoints.
+ */
+function useCandidateWorkspaceReady(id: string, requested: string | null): boolean {
+  const { base, userId } = useBusiness();
+  const cache = useQueryClient();
+  const key = (path: string) => recruitmentQueryKey(userId, base, path);
+  const personKey = key(`/candidates/${id}`);
+  const applicationsKey = key(
+    `/candidates/${id}/applications?limit=100&offset=0`,
+  );
+  const hasCoreData =
+    cache.getQueryData(personKey) !== undefined &&
+    cache.getQueryData(applicationsKey) !== undefined;
+  const workspace = useQuery({
+    queryKey: key(`candidate-workspace:${id}:${requested ?? ""}`),
+    enabled: !!base && !hasCoreData,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const query = requested
+        ? `?application_id=${encodeURIComponent(requested)}`
+        : "";
+      const data = await api<CandidateWorkspace>(
+        `${base}/candidates/${id}/workspace${query}`,
+        {},
+        signal,
+      );
+      signal.throwIfAborted();
+      cache.setQueryData(personKey, data.person);
+      cache.setQueryData(applicationsKey, data.applications);
+      cache.setQueryData(key(`/candidates/${id}/activity`), data.activity);
+      const app = data.application_id;
+      cache.setQueryData(
+        key(`/candidates/${id}/detail-context${app ? `?application_id=${app}` : ""}`),
+        data.context,
+      );
+      if (app) {
+        if (data.rankings)
+          cache.setQueryData(
+            key(`/applications/${app}/rankings?limit=1&offset=0`),
+            data.rankings,
+          );
+        if (data.match)
+          cache.setQueryData(key(`/applications/${app}/match-results`), data.match);
+      }
+      return true;
+    },
+  });
+  // A warm visit uses the per-resource caches and their normal revalidation.
+  return hasCoreData || workspace.isSuccess || workspace.isError;
+}
+
 export function CandidateDetailPage({ id }: { id: string }) {
   const params = useSearchParams();
-  const person = useResource<CandidateSummary>(`/candidates/${id}`);
+  // If the combined read fails, the page falls back to loading each part on its own.
+  const ready = useCandidateWorkspaceReady(id, params.get("application"));
+  const person = useResource<CandidateSummary>(`/candidates/${id}`, {
+    enabled: ready,
+  });
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {!person.data && (
@@ -522,7 +597,7 @@ export function CandidateDetailPage({ id }: { id: string }) {
       {person.error && (
         <ErrorNotice error={person.error} retry={() => void person.refetch()} />
       )}
-      {person.isPending ? (
+      {!ready || person.isPending ? (
         <TableCardSkeleton />
       ) : (
         person.data && (
@@ -784,7 +859,12 @@ function ApplicationDetail({
   );
   const rankings = useResource<Page<Ranking>>(
     `/applications/${app?.id}/rankings?limit=1&offset=0`,
-    { enabled: !!app, poll: 5000 },
+    {
+      enabled: !!app,
+      // Poll quickly only while a ranking is queued or running.
+      poll: (data) =>
+        ["queued", "running"].includes(data?.items[0]?.state ?? "") ? 5000 : 60000,
+    },
   );
   const match = useResource<MatchResponse>(
     `/applications/${app?.id}/match-results`,

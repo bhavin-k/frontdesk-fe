@@ -37,7 +37,8 @@ export function OpeningActions({
   opening,
   compact = false,
 }: {
-  opening: Opening;
+  // Only list fields are needed, so the openings directory rows can be passed directly.
+  opening: Pick<Opening, "id" | "title" | "status" | "revision">;
   compact?: boolean;
 }) {
   const { t } = useTranslation("dashboard");
