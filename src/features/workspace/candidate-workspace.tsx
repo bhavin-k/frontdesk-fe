@@ -27,7 +27,7 @@ export function CandidateApplications({ id }: { id: string }) {
   const [ranking, setRanking] = useState<string | null>(null);
   const rows = useResource<Page<HiringApplication>>(
     `/candidates/${id}/applications?limit=100&offset=${offset}`,
-    { poll: 10000 },
+    { poll: 30000 },
   );
   const jobs = useResource<Page<Opening>>("/openings?limit=100&status=active");
   const action = useWorkspaceAction();

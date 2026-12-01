@@ -77,6 +77,13 @@ type ScreeningThread = Screening & {
 type InvitationCopy = { invitation_note: string; signature: string };
 
 const pageSize = 20;
+// Statuses where the agent or candidate may still act, so the thread can change.
+const liveScreening = new Set([
+  "SHORTLISTED",
+  "EMAIL_SENT",
+  "AWAITING_REPLY",
+  "NEGOTIATING",
+]);
 const attention = new Set([
   "EMAIL_MISSING",
   "NEEDS_HUMAN",
@@ -242,7 +249,8 @@ function ScreeningDetail({ id, back }: { id: string; back: () => void }) {
   const cache = useQueryClient();
   const [reply, setReply] = useState("");
   const detail = useResource<ScreeningThread>(`/screening-requests/${id}`, {
-    poll: true,
+    // Poll while the email conversation is still moving; settled threads don't change.
+    poll: (data) => (!data || liveScreening.has(data.status) ? 10000 : false),
   });
   const command = useMutation({
     mutationFn: (values: {
@@ -412,7 +420,7 @@ function ScreeningWorkspace() {
   const [showCopy, setShowCopy] = useState(false);
   const queue = useResource<ScreeningQueue>(
     `/screening-requests?limit=${pageSize}&offset=${offset}`,
-    { poll: !selected },
+    { poll: selected ? false : 15000 },
   );
   if (queue.data && !queue.data.enabled && !queue.data.items.length)
     return (

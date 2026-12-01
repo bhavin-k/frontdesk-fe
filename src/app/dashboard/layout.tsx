@@ -19,6 +19,7 @@ export default async function DashboardLayout({
   return (
     <BusinessProvider
       userId={user.id}
+      userName={user.name}
       initialIdentity={initialIdentity}
       initialBusinessId={jar.get("recruitment-business")?.value}
     >

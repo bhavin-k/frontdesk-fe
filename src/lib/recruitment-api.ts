@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { getSession } from "@/lib/auth/session";
+import { readSignedSessionToken } from "@/lib/auth/session-token";
 import { forwardRecruitmentRequest } from "@/lib/recruitment/proxy";
 import type { Identity, Page } from "@/features/recruitment/types";
 import type { CandidateSummary } from "@/features/recruitment/intake/types";
@@ -94,6 +95,17 @@ export async function recruitmentRequest(
   request: Request,
   segments: string[],
 ): Promise<Response> {
+  const origin = new URL(process.env.APP_BASE_URL ?? "http://localhost:3100").origin;
+  // Fast path: a correctly signed cookie carries the token, so no Better Auth database read
+  // is needed here. The backend validates the token against the database on every call.
+  const signed = readSignedSessionToken(request.headers.get("cookie"));
+  if (signed) {
+    return forwardRecruitmentRequest(request, segments, {
+      token: signed,
+      baseURL: process.env.RECRUITMENT_API_BASE_URL,
+      origin,
+    });
+  }
   let session: Awaited<ReturnType<typeof getSession>>;
   try {
     session = await getSession();
@@ -111,7 +123,7 @@ export async function recruitmentRequest(
   return forwardRecruitmentRequest(request, segments, {
     token: session?.session.token ?? null,
     baseURL: process.env.RECRUITMENT_API_BASE_URL,
-    origin: new URL(process.env.APP_BASE_URL ?? "http://localhost:3100").origin,
+    origin,
   });
 }
 

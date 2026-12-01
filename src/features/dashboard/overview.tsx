@@ -27,7 +27,6 @@ import {
 import { MetricCardGridSkeleton } from "@/components/loading-skeletons";
 import { useReviewSummary } from "./review-summary";
 import { LatestCandidates } from "./latest-candidates";
-import { authClient } from "@/lib/auth/client";
 import { useOpeningDirectory } from "./opening-directory";
 import {
   Dialog,
@@ -124,10 +123,9 @@ export function Overview() {
   const { t } = useTranslation("dashboard");
   const [opening, setOpening] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
-  const { base } = useBusiness();
+  const { base, userName } = useBusiness();
   const query = useQueryClient();
   const router = useRouter();
-  const session = authClient.useSession();
   const now = new Date();
   const hour = Number(
     new Intl.DateTimeFormat("en-IN", {
@@ -149,8 +147,11 @@ export function Overview() {
     `/overview${opening ? `?opening_id=${encodeURIComponent(opening)}` : ""}`,
     { poll: 30000 },
   );
-  const unfiltered = useResource<OverviewData>("/overview");
   const openings = useOpeningDirectory();
+  // Oldest first, matching the order the overview used to list them in.
+  const allOpenings = [...(openings.data ?? [])].sort((a, b) =>
+    (a.created_at ?? "").localeCompare(b.created_at ?? ""),
+  );
   const openingMap = new Map(
     openings.data?.map((item) => [item.id, item]) ?? [],
   );
@@ -163,15 +164,15 @@ export function Overview() {
     <div className="flex flex-col gap-6">
       <PageIntro
         title={
-          session.data?.user.name
+          userName
             ? t(`design.${greeting}`, {
-                name: session.data.user.name.split(" ")[0],
+                name: userName.split(" ")[0],
               })
             : t("overview.title")
         }
         description={
-          unfiltered.data
-            ? `${date}. ${t("design.overviewDescription", { count: unfiltered.data.by_opening.length })}`
+          openings.data
+            ? `${date}. ${t("design.overviewDescription", { count: openings.data.length })}`
             : t("overview.description")
         }
       />
@@ -185,8 +186,8 @@ export function Overview() {
           <NativeSelectOption value="">
             {t("overview.allOpenings")}
           </NativeSelectOption>
-          {unfiltered.data?.by_opening.map((row) => (
-            <NativeSelectOption key={row.opening_id} value={row.opening_id}>
+          {allOpenings.map((row) => (
+            <NativeSelectOption key={row.id} value={row.id}>
               {row.title}
             </NativeSelectOption>
           ))}
@@ -365,12 +366,14 @@ export function Overview() {
                 </Table>
               </section>
             )}
-            <LatestCandidates opening={opening} />
-            <p className="text-xs leading-5 text-muted-foreground">
-              {t("overview.retained")}
-            </p>
           </>
         )
+      )}
+      <LatestCandidates opening={opening} />
+      {overview.data && (
+        <p className="text-xs leading-5 text-muted-foreground">
+          {t("overview.retained")}
+        </p>
       )}
       <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
         <DialogContent className="frontdesk-dashboard">

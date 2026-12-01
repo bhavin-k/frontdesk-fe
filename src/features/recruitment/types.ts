@@ -4,6 +4,12 @@ export type Membership = {
   role: "admin" | "manager" | "recruiter" | "viewer";
 };
 export type Identity = { user_id: string; memberships: Membership[] };
+/** List fields for every opening, from /openings/directory (no JD text or documents). */
+export type OpeningDirectoryItem = Pick<
+  Opening,
+  "id" | "title" | "status" | "details" | "revision" | "created_at"
+>;
+
 export type Opening = {
   id: string;
   title: string;
@@ -43,6 +49,9 @@ export type Upload = {
   application_id: string | null;
   review_reason: string | null;
   retention_expires_at: string;
+  /** Present on list responses only (joined by the backend). */
+  application_status?: string | null;
+  candidate_name?: string | null;
 };
 export type Page<T> = { items: T[]; limit: number; offset: number };
 export type Application = {

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import {
   api,
-  candidatePagePath,
   displayTime,
   recruitmentQueryKey,
 } from "@/features/recruitment/api";
@@ -41,28 +40,17 @@ export function CandidateAvatar({ name }: { name: string }) {
 export function LatestCandidates({ opening }: { opening: string }) {
   const { t } = useTranslation("dashboard");
   const { base, userId } = useBusiness();
+  // One request: the backend filters by opening (it used to be paged through here).
   const candidates = useQuery({
     queryKey: recruitmentQueryKey(userId, base, `latest-candidates:${opening}`),
     enabled: !!base,
     refetchInterval: 30000,
     queryFn: async ({ signal }) => {
-      const matching: CandidateSummary[] = [];
-      let offset = 0;
-      for (;;) {
-        const page = await api<Page<CandidateSummary>>(
-          `${base}${candidatePagePath(offset)}`,
-          {},
-          signal,
-        );
-        matching.push(
-          ...page.items.filter(
-            (candidate) => !opening || candidate.opening_id === opening,
-          ),
-        );
-        if (matching.length >= 5 || page.items.length < (page.limit || 20))
-          return matching.slice(0, 5);
-        offset += page.items.length;
-      }
+      const query = opening
+        ? `/candidates?limit=5&offset=0&opening_id=${encodeURIComponent(opening)}`
+        : "/candidates?limit=5&offset=0";
+      const page = await api<Page<CandidateSummary>>(`${base}${query}`, {}, signal);
+      return page.items.slice(0, 5);
     },
   });
   const rows = candidates.data ?? [];

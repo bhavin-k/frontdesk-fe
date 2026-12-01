@@ -1,5 +1,4 @@
 # Local configuration and credentials
-.env*
 !.env.example
 .local/
 .local-notes/
@@ -44,7 +43,7 @@ tests/
 
 # Editor and OS files
 .idea/
-.vscode/
 .DS_Store
 Thumbs.db
 Desktop.ini
+config.bat

@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { Application, Upload } from "@/features/recruitment/types";
+import type { Upload } from "@/features/recruitment/types";
 import type { IntakeRecord } from "@/features/recruitment/intake/types";
 import { displayTime } from "@/features/recruitment/api";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { StatusBadge, useResource } from "./ui";
+import { StatusBadge } from "./ui";
 
 export function OpeningUploadRow({
   upload,
@@ -16,10 +16,8 @@ export function OpeningUploadRow({
   intake?: IntakeRecord;
 }) {
   const { t } = useTranslation("dashboard");
-  const application = useResource<Application>(
-    `/applications/${upload.application_id}`,
-    { enabled: !!upload.application_id },
-  );
+  // Status and name come with the upload list, so rows make no requests of their own.
+  const applicationStatus = upload.application_status ?? null;
   return (
     <TableRow>
       <TableCell>
@@ -40,15 +38,15 @@ export function OpeningUploadRow({
         </div>
       </TableCell>
       <TableCell>
-        {application.data?.profile.name ?? t("candidates.unknown")}
+        {upload.candidate_name ?? t("candidates.unknown")}
       </TableCell>
       <TableCell className="text-muted-foreground">
         {intake ? t("design.emailSource") : "—"}
       </TableCell>
       <TableCell>
         <div className="flex flex-col items-start gap-1">
-          <StatusBadge value={application.data?.status ?? upload.status} />
-          {application.data && application.data.status !== upload.status && (
+          <StatusBadge value={applicationStatus ?? upload.status} />
+          {applicationStatus && applicationStatus !== upload.status && (
             <span className="text-xs text-muted-foreground">
               {t(`status.${upload.status}`, {
                 defaultValue: upload.status.replaceAll("_", " "),
