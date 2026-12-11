@@ -28,6 +28,8 @@
     "skipToContent": "Skip to content",
     "close": "Close",
     "toggleSidebar": "Toggle sidebar",
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
     "sidebarTitle": "Sidebar",
     "sidebarDescription": "Frontdesk navigation"
   },

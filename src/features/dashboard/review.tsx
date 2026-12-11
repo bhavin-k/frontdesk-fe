@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Phase2MatchQueue } from "@/features/hr-review/phase2-match-queue";
 import { ReviewCandidateCard } from "./review-candidate-card";
 import { ArrowLeft } from "lucide-react";
 import { ApplicationReview } from "@/features/recruitment/application-review";
@@ -48,6 +49,7 @@ export function ReviewQueuePage() {
         title={t("review.title")}
         description={t("review.description")}
       />
+      <Phase2MatchQueue />
       {queue.error && (
         <ErrorNotice
           error={queue.error}

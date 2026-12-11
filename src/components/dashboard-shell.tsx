@@ -14,10 +14,11 @@ import {
   SlidersHorizontal,
   Blocks,
   Settings,
-  ConciergeBell,
   Mail,
+  Files,
 } from "lucide-react";
 import { DashboardToolbar, ReviewCount } from "./dashboard-toolbar";
+import { FrontdeskMark } from "./frontdesk-mark";
 import {
   Sidebar,
   SidebarContent,
@@ -36,7 +37,8 @@ import {
 import { WorkspaceSwitcher } from "./layout/workspace-switcher";
 import { SiteHeader } from "./site-header";
 import { NavUser } from "./nav-user";
-import { BusinessBoundary } from "@/features/dashboard/business-context";
+import { BusinessBoundary, useBusiness } from "@/features/dashboard/business-context";
+import { workspacePath } from "@/features/bulk-intake/workspace";
 import { Alert, AlertDescription } from "./ui/alert";
 
 const groups = [
@@ -47,6 +49,7 @@ const groups = [
       ["openings", "/dashboard/openings", BriefcaseBusiness],
       ["candidates", "/dashboard/candidates", Users],
       ["review", "/dashboard/review", ClipboardCheck],
+      ["bulkMatch", workspacePath, Files],
       ["pipeline", "/dashboard/pipeline", Blocks],
       ["pools", "/dashboard/talent-pools", Users],
       ["analytics", "/dashboard/analytics", Blocks],
@@ -82,21 +85,22 @@ function Navigation({
   const { t } = useTranslation("dashboard");
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
+  const { business } = useBusiness();
+  const canBulkMatch = business !== null && business.role !== "viewer";
   return (
     <Sidebar
       className="absolute inset-y-0 h-full"
       collapsible="icon"
       variant="sidebar"
     >
-      <SidebarHeader className="gap-5 p-3 pb-2">
+      <SidebarHeader className="gap-3 p-3 pb-2 group-data-[collapsible=icon]:px-0">
         <Link
           href="/dashboard"
-          className="flex items-center gap-2.5 px-2 pt-1 group-data-[collapsible=icon]:hidden"
+          aria-label={t("common:appName")}
+          className="flex h-9 items-center gap-2.5 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
-          <span className="flex size-8 items-center justify-center rounded-[10px] bg-primary text-primary-foreground">
-            <ConciergeBell className="size-4" />
-          </span>
-          <span className="text-base font-bold tracking-tight">
+          <FrontdeskMark />
+          <span className="text-base font-bold tracking-tight group-data-[collapsible=icon]:hidden">
             {t("common:appName")}
           </span>
         </Link>
@@ -104,10 +108,10 @@ function Navigation({
       </SidebarHeader>
       <SidebarContent>
         {groups.map((group) => (
-          <SidebarGroup key={group.name} className="px-3">
+          <SidebarGroup key={group.name} className="px-3 group-data-[collapsible=icon]:px-0">
             <SidebarGroupLabel>{t(`nav.${group.name}`)}</SidebarGroupLabel>
             <SidebarMenu>
-              {group.items.map(([key, path, Icon]) => (
+              {group.items.filter(([key]) => key !== "bulkMatch" || canBulkMatch).map(([key, path, Icon]) => (
                 <SidebarMenuItem key={key}>
                   <SidebarMenuButton
                     render={<Link href={path} />}
@@ -118,13 +122,14 @@ function Navigation({
                           ? pathname.startsWith("/dashboard/settings")
                           : pathname.startsWith(path)
                     }
+                    aria-label={t(`nav.${key}`)}
                     tooltip={t(`nav.${key}`)}
                     onClick={() => {
                       if (isMobile) setOpenMobile(false);
                     }}
                   >
-                    <Icon />
-                    <span>{t(`nav.${key}`)}</span>
+                    <Icon aria-hidden="true" />
+                    <span className="group-data-[collapsible=icon]:hidden">{t(`nav.${key}`)}</span>
                     {key === "review" && <ReviewCount badge />}
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -133,7 +138,7 @@ function Navigation({
           </SidebarGroup>
         ))}
       </SidebarContent>
-      <SidebarFooter className="p-3">
+      <SidebarFooter className="p-3 group-data-[collapsible=icon]:px-0">
         {fakeMode && (
           <Alert className="border-0 bg-muted p-3 group-data-[collapsible=icon]:hidden">
             <p className="mb-1 text-sm font-semibold">
@@ -190,7 +195,7 @@ export function DashboardShell({
       <SidebarProvider
         defaultOpen={sidebarOpen}
         className="relative min-h-0 flex-1 overflow-hidden"
-        style={{ "--sidebar-width": "16rem" } as React.CSSProperties}
+        style={{ "--sidebar-width": "16rem", "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
       >
         <Navigation user={user} fakeMode={fakeMode} />
         <SidebarInset

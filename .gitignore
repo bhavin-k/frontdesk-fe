@@ -25,10 +25,13 @@ playwright-report/
 test-results/
 
 # Local tests and fixtures (excluded from version control by request)
-tests/
+/tests/*
+!/tests/unit/
+/tests/unit/*
 **/__tests__/
 *.test.*
 *.spec.*
+!/tests/unit/phase2-proxy.test.ts
 
 # Temporary files, database exports and editor backups
 *.tmp

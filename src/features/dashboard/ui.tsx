@@ -63,9 +63,11 @@ export function PageIntro({
 export function ErrorNotice({
   error,
   retry,
+  retrying,
 }: {
   error: Error;
   retry?: () => void;
+  retrying?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -73,7 +75,8 @@ export function ErrorNotice({
       <AlertDescription className="flex flex-col gap-3">
         {error.message}
         {retry && (
-          <Button variant="outline" onClick={retry}>
+          <Button variant="outline" onClick={retry} loading={retrying} loadingLabel={t("loading.retry")}
+            className={retrying !== undefined ? "min-w-20" : undefined}>
             {t("loading.retry")}
           </Button>
         )}

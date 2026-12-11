@@ -1,0 +1,33 @@
+name: frontdesk-frontend
+
+services:
+  frontend:
+    build: .
+    image: frontdesk-frontend:local
+    env_file:
+      - path: ${FRONTDESK_FRONTEND_ENV_FILE:-.env}
+        required: false
+      - path: .env.local
+        required: false
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3100}
+      FRONTDESK_LOCAL_DOCKER: "true"
+      BETTER_AUTH_SECRET: ${FRONTDESK_AUTH_SECRET:?Use the backend .env.docker file}
+      RECRUITMENT_AUTH_DATABASE_URL: postgresql://recruitment_auth:${RECRUITMENT_DB_AUTH_PASSWORD:?Use the backend .env.docker file}@frontdesk-postgres/${POSTGRES_DB:-frontdesk_voice_dev}
+      RECRUITMENT_API_BASE_URL: http://frontdesk-api:8000
+      RECRUITMENT_PROVIDER_MODE: ${FRONTDESK_PROVIDER_MODE:-real}
+    ports:
+      - "127.0.0.1:${FRONTDESK_WEB_PORT:-3100}:3100"
+    networks:
+      - app
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/api/auth/get-session').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+networks:
+  app:
+    external: true
+    name: ${FRONTDESK_DOCKER_NETWORK:-frontdesk-app}

@@ -1,0 +1,94 @@
+import { describe, expect, it, vi } from "vitest";
+import { forwardRecruitmentRequest } from "@/lib/recruitment/proxy";
+
+const tenant = "41e504d3-fc78-4d41-9b73-795c08cc6ec0";
+const batch = "c25aaba2-ef44-48a1-b5e0-f9249607ae26";
+const file = "eda65b70-3527-45fc-85fa-77f9b83b0717";
+const origin = "http://localhost:3100";
+const baseURL = "http://127.0.0.1:8000";
+
+describe("Phase 2 server bridge", () => {
+  it("forwards one authorized multipart upload and disables caching", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ files: [] }));
+    const path = ["tenants", tenant, "phase2", "batches", batch, "files", file];
+    const form = new FormData();
+    form.set("file", new File(["fictional"], "candidate.pdf", { type: "application/pdf" }));
+    const request = new Request(origin + "/api/recruitment/" + path.join("/"), {
+      method: "POST", headers: { Origin: origin }, body: form,
+    });
+
+    const response = await forwardRecruitmentRequest(request, path, {
+      token: "fixture-session", baseURL, origin, fetcher,
+    });
+
+    expect(response.status).toBe(200);
+    expect(fetcher).toHaveBeenCalledOnce();
+    const [url, requestOptions] = fetcher.mock.calls[0];
+    expect(String(url)).toBe(baseURL + "/api/v1/" + path.join("/"));
+    expect(new Headers(requestOptions?.headers).get("authorization")).toBe("Bearer fixture-session");
+    expect(requestOptions?.cache).toBe("no-store");
+  });
+
+  it("allows the match mode query and blocks unlisted routes before forwarding", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ items: [] }));
+    const options = { token: "fixture-session", baseURL, origin, fetcher };
+    const path = ["tenants", tenant, "phase2", "matches"];
+    const request = new Request(origin + "/api/recruitment/" + path.join("/") + "?mode=history");
+
+    const response = await forwardRecruitmentRequest(request, path, options);
+    const blocked = await forwardRecruitmentRequest(request, [...path, "unknown"], options);
+
+    expect(response.status).toBe(200);
+    expect(blocked.status).toBe(404);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("preserves scoped catalog filters and only forwards bounded evidence page routes", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ items: [] }));
+    const options = { token: "fixture-session", baseURL, origin, fetcher };
+    const phase2 = ["tenants", tenant, "phase2"];
+    const catalog = [...phase2, "jds"];
+    const query = "?sort=name&direction=asc&limit=20&offset=20&category=backend&q=Engineer";
+    const request = new Request(origin + "/api/recruitment/" + catalog.join("/") + query);
+    expect((await forwardRecruitmentRequest(request, catalog, options)).status).toBe(200);
+    const forwarded = new URL(String(fetcher.mock.calls[0][0]));
+    expect(Object.fromEntries(forwarded.searchParams)).toEqual(Object.fromEntries(new URLSearchParams(query)));
+
+    const preview = [...phase2, "files", file, "pages", "2"];
+    const pageRequest = new Request(origin + "/api/recruitment/" + preview.join("/"));
+    expect((await forwardRecruitmentRequest(pageRequest, preview, options)).status).toBe(200);
+    expect((await forwardRecruitmentRequest(pageRequest, [...preview.slice(0, -1), "0"], options)).status).toBe(404);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("forwards rematch, archive, and archive-only delete routes", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ status: "queued" }));
+    const options = { token: "fixture-session", baseURL, origin, fetcher };
+    const root = ["tenants", tenant, "phase2"];
+    const archived = [...root, "archive", "cv", file];
+    for (const [method, path, body] of [
+      ["POST", [...root, "cvs", file, "rematch"], JSON.stringify({ request_id: batch })],
+      ["POST", archived, "{}"],
+      ["DELETE", archived, JSON.stringify({ confirmed: true, matches: 4, applications: 1 })],
+    ] as const) {
+      const request = new Request(origin + "/api/recruitment/" + path.join("/"), {
+        method, headers: { Origin: origin, "Content-Type": "application/json" }, body,
+      });
+      expect((await forwardRecruitmentRequest(request, [...path], options)).status).toBe(200);
+    }
+    const deletionOptions = fetcher.mock.calls[2][1];
+    expect(new Headers(deletionOptions?.headers).get("content-type")).toBe("application/json");
+    expect(await new Response(deletionOptions?.body).json()).toEqual({
+      confirmed: true, matches: 4, applications: 1,
+    });
+    const unsafeDelete = new Request(origin + "/api/recruitment/" + root.join("/"), {
+      method: "DELETE", headers: { Origin: origin },
+    });
+    expect((await forwardRecruitmentRequest(unsafeDelete, [...root, "cvs", file], options)).status).toBe(404);
+    const history = [...root, "matches"];
+    const historyUrl = origin + "/api/recruitment/" + history.join("/") + "?mode=history&run=" + batch;
+    expect((await forwardRecruitmentRequest(new Request(historyUrl), history, options)).status).toBe(200);
+    expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("run=" + batch);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+});

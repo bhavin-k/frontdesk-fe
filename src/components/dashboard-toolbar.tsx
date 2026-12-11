@@ -14,6 +14,7 @@ import type {
 } from "@/features/recruitment/types";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { SidebarTrigger } from "./ui/sidebar";
 import {
   Dialog,
   DialogContent,
@@ -83,26 +84,29 @@ export function DashboardToolbar({
   return (
     <>
       <header className="sticky top-0 z-40 hidden h-[72px] shrink-0 items-center justify-between gap-3 border-b bg-background px-4 md:flex lg:px-8">
-        <nav
-          aria-label={t("design.breadcrumb")}
-          className="flex min-w-0 items-center gap-3 text-sm"
-        >
-          <span className="text-muted-foreground">
-            {t(`nav.${detailTitle ? current : group}`)}
-          </span>
-          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate font-semibold">
-            {detailTitle ?? t(`nav.${current}`)}
-          </span>
-          {pathname.startsWith("/dashboard/settings/") && (
-            <>
-              <ChevronRight className="size-3.5 text-muted-foreground" />
-              <span className="font-semibold">
-                {t(`settings.${pathname.split("/").at(-1)}`)}
-              </span>
-            </>
-          )}
-        </nav>
+        <div className="flex min-w-0 items-center gap-3">
+          <SidebarTrigger className="shrink-0" size="icon-sm" type="button" variant="outline" />
+          <nav
+            aria-label={t("design.breadcrumb")}
+            className="flex min-w-0 items-center gap-3 text-sm"
+          >
+            <span className="text-muted-foreground">
+              {t(`nav.${detailTitle ? current : group}`)}
+            </span>
+            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate font-semibold">
+              {detailTitle ?? t(`nav.${current}`)}
+            </span>
+            {pathname.startsWith("/dashboard/settings/") && (
+              <>
+                <ChevronRight className="size-3.5 text-muted-foreground" />
+                <span className="font-semibold">
+                  {t(`settings.${pathname.split("/").at(-1)}`)}
+                </span>
+              </>
+            )}
+          </nav>
+        </div>
         <div className="flex shrink-0 items-center gap-4">
           <button
             type="button"

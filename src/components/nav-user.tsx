@@ -57,11 +57,12 @@ export function NavUser({ user }: { user: { name: string; email: string } }) {
             render={
               <SidebarMenuButton
                 className="data-[popup-open=true]:bg-sidebar-accent"
+                aria-label={t("account.account")}
                 size="lg"
               />
             }
           >
-            <Avatar className="size-8">
+            <Avatar className="size-8 shrink-0">
               <AvatarFallback>
                 {(user.name || user.email)
                   .split(/\s+/)
@@ -71,13 +72,13 @@ export function NavUser({ user }: { user: { name: string; email: string } }) {
                   .toUpperCase()}
               </AvatarFallback>
             </Avatar>
-            <div className="grid flex-1 text-left text-sm leading-tight">
+            <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
               <span className="truncate font-medium">{user.name}</span>
               <span className="truncate text-xs text-muted-foreground">
                 {user.email}
               </span>
             </div>
-            <ChevronsUpDown className="ml-auto size-4" />
+            <ChevronsUpDown aria-hidden="true" className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             className="min-w-56 rounded-xl"

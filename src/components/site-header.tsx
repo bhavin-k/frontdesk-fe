@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import { FrontdeskMark } from "./frontdesk-mark";
 
 /** Where the dashboard's utility bar renders on phones. */
 export const MOBILE_UTILITY_SLOT_ID = "mobile-utility-slot";
@@ -67,6 +68,7 @@ export function SiteHeader({
           variant="outline"
         />
         <div className="ml-auto flex items-center gap-2">
+          <FrontdeskMark />
           <span className="text-sm font-medium">{t("appName")}</span>
           <div
             className="flex items-center gap-0.5"

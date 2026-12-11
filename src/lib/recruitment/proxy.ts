@@ -22,6 +22,28 @@ const rules = [
   ["DELETE", `${tenant}/openings/${uuid}/documents/${uuid}`],
   ["POST", `${tenant}/openings/${uuid}/cv-uploads`],
   ["GET", `${tenant}/cv-uploads`],
+  ["POST", `${tenant}/phase2/batches`],
+  ["GET", `${tenant}/phase2/batches`],
+  ["GET", `${tenant}/phase2/batches/${uuid}`],
+  ["POST", `${tenant}/phase2/batches/${uuid}/files/${uuid}`],
+  ["GET", `${tenant}/phase2/files/${uuid}`],
+  ["GET", `${tenant}/phase2/files/${uuid}/pages/(?:[1-9]|[12][0-9]|30)`],
+  ["POST", `${tenant}/phase2/files/${uuid}/retry`],
+  ["PATCH", `${tenant}/phase2/files/${uuid}/identity`],
+  ["GET", `${tenant}/phase2/summary`],
+  ["GET", `${tenant}/phase2/jds`],
+  ["GET", `${tenant}/phase2/cvs`],
+  ["GET", `${tenant}/phase2/cvs/${uuid}`],
+  ["POST", `${tenant}/phase2/cvs/${uuid}/rematch`],
+  ["GET", `${tenant}/phase2/archive/(?:cv|jd)/${uuid}`],
+  ["POST", `${tenant}/phase2/archive/(?:cv|jd)/${uuid}`],
+  ["DELETE", `${tenant}/phase2/archive/(?:cv|jd)/${uuid}`],
+  ["GET", `${tenant}/phase2/jds/${uuid}`],
+  ["PATCH", `${tenant}/phase2/jds/${uuid}`],
+  ["POST", `${tenant}/phase2/jds/${uuid}/publish`],
+  ["GET", `${tenant}/phase2/matches`],
+  ["GET", `${tenant}/phase2/matches/${uuid}/${uuid}`],
+  ["POST", `${tenant}/phase2/matches/${uuid}/${uuid}/decision`],
   ["GET", `${tenant}/cv-uploads/${uuid}`],
   ["GET", `${tenant}/cv-uploads/${uuid}/file`],
   ["GET", `${tenant}/mailbox-providers`],
@@ -195,11 +217,19 @@ export async function forwardRecruitmentRequest(
                     ? ["limit", "offset", "status"]
                     : /\/documents\//.test(path)
                       ? ["expected_revision"]
-                      : path.endsWith("/cv-uploads")
-                        ? ["limit", "offset", "opening_id"]
-                        : path.endsWith("/detail-context")
-                          ? ["application_id"]
-                          : ["limit", "offset"]
+                      : path.endsWith("/phase2/matches")
+                        ? ["limit", "offset", "mode", "sort", "direction", "jd", "cv", "run"]
+                        : path.endsWith("/phase2/jds")
+                          ? ["limit", "offset", "q", "category", "status", "sort", "direction"]
+                          : path.endsWith("/phase2/cvs")
+                            ? ["limit", "offset", "q", "status", "sort", "direction"]
+                            : path.endsWith("/phase2/batches")
+                              ? ["limit", "offset", "direction"]
+                              : path.endsWith("/cv-uploads")
+                                ? ["limit", "offset", "opening_id"]
+                                : path.endsWith("/detail-context")
+                                  ? ["application_id"]
+                                  : ["limit", "offset"]
       ).includes(key)
     )
       return error("INVALID_QUERY", "Unsupported query parameter.", 400);
@@ -207,7 +237,11 @@ export async function forwardRecruitmentRequest(
   target.search = incoming.search;
   const headers = new Headers({ Authorization: `Bearer ${options.token}` });
   const contentType = request.headers.get("content-type");
-  const upload = request.method === "POST" && path.endsWith("/cv-uploads");
+  const archiveDelete = request.method === "DELETE" && /\/phase2\/archive\/(?:cv|jd)\//.test(path);
+  const upload = request.method === "POST" && (
+    path.endsWith("/cv-uploads") ||
+    /\/phase2\/batches\/[^/]+\/files\/[^/]+$/.test(path)
+  );
   const imapVerification =
     request.method === "POST" &&
     (path.endsWith("/mailboxes/imap") || path.endsWith("/imap-credentials"));
@@ -222,7 +256,7 @@ export async function forwardRecruitmentRequest(
     request.method === "POST" &&
     (path.endsWith("/openings") || path.endsWith("/documents")) &&
     /^multipart\/form-data;.*boundary=/i.test(contentType ?? "");
-  if (request.method === "POST" || request.method === "PATCH") {
+  if (request.method === "POST" || request.method === "PATCH" || archiveDelete) {
     if (
       !contentType ||
       !(

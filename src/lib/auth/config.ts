@@ -25,7 +25,9 @@ export function readAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig
       baseURL.pathname !== "/" || baseURL.search || baseURL.hash) {
     throw new Error("APP_BASE_URL must be an HTTP(S) origin.");
   }
-  if (env.NODE_ENV === "production" && baseURL.protocol !== "https:") {
+  const localDocker = env.FRONTDESK_LOCAL_DOCKER === "true" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(baseURL.hostname);
+  if (env.NODE_ENV === "production" && baseURL.protocol !== "https:" && !localDocker) {
     throw new Error("APP_BASE_URL must use HTTPS in production.");
   }
   const databaseURL = env.RECRUITMENT_AUTH_DATABASE_URL;

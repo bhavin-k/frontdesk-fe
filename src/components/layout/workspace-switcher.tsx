@@ -34,7 +34,7 @@ export function WorkspaceSwitcher() {
               />
             }
           >
-            <div className="flex size-8 items-center justify-center rounded-xl bg-neutral text-white">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-accent text-sidebar-accent-foreground">
               {state.business?.name ? (
                 <span className="text-xs font-bold">
                   {state.business.name
@@ -48,7 +48,7 @@ export function WorkspaceSwitcher() {
                 <BriefcaseBusiness className="size-4" />
               )}
             </div>
-            <div className="grid flex-1 text-left text-sm leading-tight">
+            <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
               <span className="truncate font-medium">
                 {state.business?.name ?? t("workspace.choose")}
               </span>
@@ -56,7 +56,7 @@ export function WorkspaceSwitcher() {
                 {state.business?.role ?? t("workspace.role")}
               </span>
             </div>
-            <ChevronsUpDown className="ml-auto size-4" />
+            <ChevronsUpDown aria-hidden="true" className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="start"
