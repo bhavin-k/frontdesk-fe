@@ -33,6 +33,8 @@ export type DocumentFacts = {
   missing: string[];
 };
 
+type DocumentedExperience = { months: number; dates_incomplete: boolean };
+
 export type FileDetails = BatchFile & {
   kind: IntakeKind;
   opening_id: string | null;
@@ -41,6 +43,7 @@ export type FileDetails = BatchFile & {
   batch_id: string | null;
   page_count: number;
   phone_e164: string | null;
+  experience?: DocumentedExperience | null;
   indexed?: boolean;
 };
 
@@ -88,6 +91,7 @@ export type CVDetails = {
   indexed: boolean;
   page_count: number;
   phone_e164: string | null;
+  experience?: DocumentedExperience | null;
   accepted: { opening_id: string; job_revision_id: string; title: string }[];
   match_run: MatchRun | null;
 };

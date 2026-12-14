@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowUpRight, ClipboardCheck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBusiness } from "@/features/dashboard/business-context";
@@ -11,7 +12,7 @@ import { DocumentStatus } from "@/features/bulk-intake/document-status";
 import { Pagination, SelectFilter, useListControls, withReturn } from "@/features/bulk-intake/list-controls";
 import { ResultRowsSkeleton } from "@/features/bulk-intake/loading-skeletons";
 import type { Citation, Paged } from "@/features/bulk-intake/types";
-import { activeRuns, matchQueue, RunStatus, usePhase2Summary, workspacePath } from "@/features/bulk-intake/workspace";
+import { activeRuns, isEmptyRematch, matchQueue, RunStatus, usePhase2Summary, workspacePath } from "@/features/bulk-intake/workspace";
 
 type Eligibility = {
   kind: "retrieval";
@@ -41,7 +42,9 @@ export type Match = {
   scored_at: string | null;
   cv_file_id: string | null;
   decision: "accept" | "reject" | null;
+  decision_source?: "queue" | "manual_review" | null;
   actionable?: boolean;
+  manual_accept_available?: boolean;
 };
 
 export function percent(score: string | number) {
@@ -74,25 +77,30 @@ export function Phase2MatchQueue() {
 }
 
 export function MatchQueuePage() {
+  const { t } = useTranslation("dashboard");
   const controls = useListControls();
   const summary = usePhase2Summary();
-  const mode = controls.params.get("mode") || "pending";
   const jd = controls.params.get("jd");
   const cv = controls.params.get("cv");
   const runId = controls.params.get("run");
+  const selectedRun = summary.data?.runs.find((run) => run.id === runId);
+  const showSaved = selectedRun?.kind === "cv" && selectedRun.revision_id === cv && isEmptyRematch(selectedRun);
+  const defaultMode = showSaved ? "history" : "pending";
+  const mode = controls.params.get("mode") || defaultMode;
   const query = controls.query("score:desc");
   query.set("mode", mode);
   if (jd) query.set("jd", jd);
   if (cv) query.set("cv", cv);
-  if (runId) query.set("run", runId);
+  if (runId && !showSaved) query.set("run", runId);
   const queue = useResource<Paged<Match>>("/phase2/matches?" + query, {
+    enabled: !runId || !summary.isPending,
     poll: mode === "pending" || mode === "uncertain" || Boolean(cv || jd),
   });
   const runs = summary.data?.runs.filter((run) => runId ? run.id === runId : cv || jd
     ? run.kind === "cv" ? run.revision_id === cv : run.revision_id === jd
     : activeRuns.has(run.status));
   const viewDescription = mode === "history"
-    ? "CV–JD pairs with a final grade, including scores at or below the review cutoff and past HR decisions."
+    ? t("phase2.scoreHistoryHint")
     : mode === "uncertain"
       ? "Pairs that need clarification on role alignment or experience before they can be graded."
       : "Active pairs with a final grade above the review cutoff that are awaiting an HR decision.";
@@ -101,15 +109,15 @@ export function MatchQueuePage() {
       ? "Final grades above " + percent(summary.data.review_threshold) + " enter HR review after the eligibility checks."
       : "Review grades, eligibility checks, and cited CV evidence."}
       actions={(jd || cv || runId) && <Button variant="outline"
-        render={<Link href={runId ? matchQueue(jd ?? undefined, cv ?? undefined) : matchQueue()} />}>
-        {runId ? "View all matches for this document" : "Clear revision filter"}
+        render={<Link href={runId ? matchQueue(jd ?? undefined, cv ?? undefined, "history") : matchQueue()} />}>
+        {runId ? t("phase2.viewAllDocumentMatches") : "Clear revision filter"}
       </Button>} />
     {!!runs?.length && <div className="grid gap-3 xl:grid-cols-2">{runs.map((run) => <RunStatus key={run.id} run={run} />)}</div>}
     <div className="overflow-hidden rounded-xl border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Match queue views">
           {modes.map(([value, label]) => <Button key={value} size="sm" variant={mode === value ? "default" : "outline"}
-            aria-pressed={mode === value} onClick={() => controls.change({ mode: value === "pending" ? "" : value })}>
+            aria-pressed={mode === value} onClick={() => controls.change({ mode: value === defaultMode ? "" : value })}>
             {label}{value === "pending" && !jd && !cv && summary.data && <span>{summary.data.ready_for_hr}</span>}
           </Button>)}
         </div>

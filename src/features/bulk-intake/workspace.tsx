@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Archive, ArrowUpRight, ClipboardCheck, FileText, Files, LoaderCircle, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { useBusiness } from "@/features/dashboard/business-context";
 import { ApiError, recruitmentQueryKey } from "@/features/recruitment/api";
 import { ErrorNotice, useResource } from "@/features/dashboard/ui";
@@ -43,8 +44,13 @@ function oppositeDocuments(run: MatchRun, count: number) {
 export function matchRunLink(run: MatchRun) {
   const mode = run.status !== "complete" || run.ready ? undefined
     : run.uncertain && !run.matched ? "uncertain" : "history";
-  return run.kind === "cv" ? matchQueue(undefined, run.revision_id, mode, run.rematch ? run.id : undefined)
+  const runId = run.rematch && !isEmptyRematch(run) ? run.id : undefined;
+  return run.kind === "cv" ? matchQueue(undefined, run.revision_id, mode, runId)
     : matchQueue(run.revision_id, undefined, mode);
+}
+
+export function isEmptyRematch(run: MatchRun): boolean {
+  return run.rematch === true && run.status === "complete" && run.finalists === 0 && run.uncertain === 0;
 }
 
 export function matchRunResult(run: MatchRun) {
@@ -80,6 +86,7 @@ export function useRefreshPhase2() {
 }
 
 export function Workspace({ children }: { children: ReactNode }) {
+  const { t } = useTranslation("dashboard");
   const { business } = useBusiness();
   const summary = usePhase2Summary(true);
   const pathname = usePathname();
@@ -105,10 +112,13 @@ export function Workspace({ children }: { children: ReactNode }) {
       toast.info(message, {
         id: key,
         description: completed ? `${run.title} · ${oppositeDocuments(run, run.checked)} checked` : run.title,
-        action: { label: "View results", onClick: () => router.push(matchRunLink(run)) },
+        action: {
+          label: isEmptyRematch(run) ? t("phase2.viewSavedMatches") : "View results",
+          onClick: () => router.push(matchRunLink(run)),
+        },
       });
     }
-  }, [router, summary.data, tenant]);
+  }, [router, summary.data, t, tenant]);
 
   if (business?.role === "viewer" || (
     summary.error instanceof ApiError && (
@@ -143,6 +153,8 @@ export function Workspace({ children }: { children: ReactNode }) {
 }
 
 export function RunStatus({ run, showTitle = true }: { run: MatchRun; showTitle?: boolean }) {
+  const { t } = useTranslation("dashboard");
+  const noNewResults = isEmptyRematch(run);
   const statuses: Record<string, string> = {
     queued: "Matching queued",
     retrying: "Matching will retry",
@@ -165,14 +177,14 @@ export function RunStatus({ run, showTitle = true }: { run: MatchRun; showTitle?
           </strong>
         </div>
         <Link className="text-sm font-medium text-primary hover:underline" href={matchRunLink(run)}>
-          View results
+          {noNewResults ? t("phase2.viewSavedMatches") : "View results"}
         </Link>
       </div>
       <p className="text-sm text-muted-foreground">
         {run.checked === null ? (activeRuns.has(run.status) ? "Waiting for retrieval." : "Retrieval count unavailable.")
           : `${oppositeDocuments(run, run.checked)} checked`}
-        {run.graded !== null ? ` · ${run.graded} of ${run.finalists ?? 0} graded` : ""}
-        {run.ready !== null ? ` · ${run.ready} ready for HR` : ""}
+        {!noNewResults && run.graded !== null ? ` · ${run.graded} of ${run.finalists ?? 0} graded` : ""}
+        {!noNewResults && run.ready !== null ? ` · ${run.ready} ready for HR` : ""}
         {run.uncertain ? ` · ${run.uncertain} need evidence review` : ""}
         {run.failed ? ` · ${run.failed} grades failed` : ""}
       </p>

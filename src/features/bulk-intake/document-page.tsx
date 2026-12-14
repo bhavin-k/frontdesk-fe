@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
+import { intlLocale } from "@/lib/locale";
 import { DocumentActions } from "./document-actions";
 import { activeFiles, DocumentStatus } from "./document-status";
 import { EvidenceLink, EvidenceViewer } from "./evidence-viewer";
@@ -18,6 +19,16 @@ const layout = "grid items-start gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.
 const section = "space-y-4 rounded-xl border bg-card p-5";
 
 const publicationInProgress = new Set(["queued", "leased"]);
+const employmentMonth = new Intl.DateTimeFormat(intlLocale(), {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function formatEmploymentMonth(month: string | null, unavailable: string): string {
+  if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return unavailable;
+  return employmentMonth.format(new Date(month + "-01T00:00:00Z"));
+}
 
 export function JobPage({ opening }: { opening: string }) {
   const { t } = useTranslation("dashboard");
@@ -104,9 +115,14 @@ export function CandidateCVPage({ revision }: { revision: string }) {
 }
 
 function CVContent({ file }: { file: FileDetails | CVDetails }) {
+  const { t } = useTranslation("dashboard");
   const [view, setView] = useState<{ page: number; citation?: Citation }>({ page: 1 });
   const facts = file.facts;
   if (!facts) return null;
+  const experience = file.experience;
+  const documentedMonths = experience && (experience.months > 0 || !experience.dates_incomplete)
+    ? t("phase2.documentedMonths", { count: experience.months })
+    : t("phase2.experienceUnavailable");
   function select(citation: Citation) {
     setView({ page: citation.page, citation });
     document.getElementById("source-evidence")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -115,7 +131,7 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
     <PageIntro title={facts.name || file.name || facts.title} description={facts.title}
       actions={<div className="flex flex-wrap items-center gap-2">
         {file.status && <DocumentStatus status={file.status} />}
-        {file.revision_id && <Button variant="outline" render={<Link href={matchQueue(undefined, file.revision_id)} />}>View matches</Button>}
+        {file.revision_id && <Button variant="outline" render={<Link href={matchQueue(undefined, file.revision_id, "history")} />}>View matches</Button>}
         {file.id && file.status !== "archived" && <DocumentActions
           id={file.id} kind="cv" name={facts.name || file.name || facts.title}
           revision={file.revision_id} canRematch={Boolean(file.indexed && !activeFiles.has(file.status ?? "") &&
@@ -139,6 +155,13 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
         <section className={section}>
           <h2 className="font-semibold">Candidate details</h2>
           <dl className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border bg-muted/25 p-3 sm:col-span-2">
+              <dt className="text-xs font-medium text-muted-foreground">{t("phase2.documentedExperience")}</dt>
+              <dd className="mt-1 text-lg font-semibold tabular-nums">{documentedMonths}</dd>
+              {experience?.dates_incomplete && <dd className="mt-1 text-xs text-muted-foreground">
+                {t("phase2.employmentDatesIncomplete")}
+              </dd>}
+            </div>
             {[["Email", facts.email], ["Phone", file.phone_e164]].map(([label, value]) =>
               <div key={label} className="min-w-0 rounded-lg border bg-muted/25 p-3">
                 <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
@@ -147,16 +170,21 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
           </dl>
           {facts.summary && <p className="whitespace-pre-wrap text-sm">{facts.summary}</p>}
         </section>
-        <FactItems facts={facts} />
         {!!facts.employment?.length && <section className={section}>
-          <h2 className="font-semibold">Employment</h2>
+          <h2 className="font-semibold">{t("phase2.employmentHistory")}</h2>
           {facts.employment.map((entry, index) => <div key={index} className="space-y-2 rounded-lg border p-3 text-sm">
             <h3 className="font-medium">{entry.role} {entry.specialization && <span className="font-normal text-muted-foreground">· {entry.specialization}</span>}</h3>
-            <p className="text-xs text-muted-foreground">{entry.start_month ?? "Start unavailable"} – {entry.current ? "Present" : entry.end_month ?? "End unavailable"}</p>
+            <p className="text-xs text-muted-foreground">
+              {formatEmploymentMonth(entry.start_month, t("phase2.employmentStartUnavailable"))}
+              {" – "}
+              {entry.current ? t("phase2.employmentPresent")
+                : formatEmploymentMonth(entry.end_month, t("phase2.employmentEndUnavailable"))}
+            </p>
             {!!entry.responsibilities.length && <p>{entry.responsibilities.join(" · ")}</p>}
             <EvidenceLink citation={entry.evidence} onSelect={() => select(entry.evidence)} />
           </div>)}
         </section>}
+        <FactItems facts={facts} />
         {!!facts.projects?.length && <section className={section}>
           <h2 className="font-semibold">Project evidence</h2>
           {facts.projects.map((entry, index) => <div key={index} className="space-y-2 rounded-lg border p-3 text-sm">
