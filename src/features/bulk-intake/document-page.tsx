@@ -196,7 +196,7 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
         </section>}
       </div>
       <EvidenceViewer file={file.id} count={file.page_count} page={view.page} citation={view.citation}
-        onPage={(page) => setView({ page })} savedPages={"pages" in file ? file.pages : undefined} />
+        onPage={(page) => setView({ page })} savedPages={"pages" in file ? file.pages : undefined} magnify />
     </div>
   </>;
 }

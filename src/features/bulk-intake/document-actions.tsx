@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { Archive, LoaderCircle, MoreHorizontal, RefreshCw, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription,
@@ -15,6 +16,7 @@ import {
 import { useBusiness } from "@/features/dashboard/business-context";
 import { ErrorNotice, useResource } from "@/features/dashboard/ui";
 import { api } from "@/features/recruitment/api";
+import { requestCVRematch } from "./request-rematch";
 import type { IntakeKind } from "./types";
 import { useRefreshPhase2 } from "./workspace";
 
@@ -28,11 +30,13 @@ type Impact = {
 };
 
 export function DocumentActions({
-  id, kind, name, revision, canRematch = false, archived = false, deleting = false,
+  id, kind, name, revision, canRematch = false, archived = false, deleting = false, onDiscarded,
 }: {
   id: string; kind: IntakeKind; name: string; revision?: string | null;
   canRematch?: boolean; archived?: boolean; deleting?: boolean;
+  onDiscarded?: () => void;
 }) {
+  const { t } = useTranslation("dashboard");
   const { base, business } = useBusiness();
   const refresh = useRefreshPhase2();
   const [action, setAction] = useState<Action>();
@@ -44,6 +48,7 @@ export function DocumentActions({
   const impact = useResource<Impact>(path, { enabled: Boolean(action) });
   const label = kind === "cv" ? "CV" : "job description";
   const visibleError = error ?? impact.error;
+  const isDiscardingMatch = Boolean(onDiscarded);
   const isDeleting = action === "delete";
   const deleteBlocked = isDeleting && impact.data?.can_delete === false;
   const removesRelatedRecords = !!(impact.data?.matches || impact.data?.applications);
@@ -55,9 +60,7 @@ export function DocumentActions({
     if (!base || !revision || busy) return;
     setBusy(true);
     try {
-      await api(base + "/phase2/cvs/" + revision + "/rematch", {
-        method: "POST", body: JSON.stringify({ request_id: crypto.randomUUID() }),
-      });
+      await requestCVRematch(base, revision);
       refresh();
       toast.success("Rematch queued", { description: name });
     } catch (cause) {
@@ -82,10 +85,14 @@ export function DocumentActions({
       }
         : { method: "POST", body: "{}" });
       refresh();
-      toast.success(action === "delete" ? "Permanent deletion queued" : `${label} archived`, {
-        description: name,
-      });
       setAction(undefined);
+      if (onDiscarded) {
+        onDiscarded();
+      } else {
+        toast.success(action === "delete" ? "Permanent deletion queued" : `${label} archived`, {
+          description: name,
+        });
+      }
     } catch (cause) {
       setError(cause as Error);
     } finally {
@@ -93,8 +100,16 @@ export function DocumentActions({
     }
   }
 
+  function openArchiveDialog() {
+    setError(undefined);
+    setAction("archive");
+  }
+
   return <>
-    <DropdownMenu>
+    {isDiscardingMatch ? <Button size="sm" variant="outline" disabled={!base || busy}
+      onClick={openArchiveDialog}>
+      <Archive aria-hidden="true" />{t("phase2.discardMatch")}
+    </Button> : <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button variant="ghost" size="icon" />}
         disabled={!base || busy || deleting}
@@ -115,20 +130,23 @@ export function DocumentActions({
             {kind === "cv" && revision && <DropdownMenuItem disabled={!canRematch} onClick={() => void rematch()}>
               <RefreshCw />Rematch
             </DropdownMenuItem>}
-            <DropdownMenuItem onClick={() => { setError(undefined); setAction("archive"); }}>
+            <DropdownMenuItem onClick={openArchiveDialog}>
               <Archive />Archive {label}
             </DropdownMenuItem>
           </>}
       </DropdownMenuContent>
-    </DropdownMenu>
+    </DropdownMenu>}
     <AlertDialog open={Boolean(action)} onOpenChange={(open) => { if (!open && !busy) setAction(undefined); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {deleteBlocked ? `This ${label} can’t be deleted` : isDeleting ? "Delete permanently?" : `Archive this ${label}?`}
+            {isDiscardingMatch ? t("phase2.discardMatchTitle")
+              : deleteBlocked ? `This ${label} can’t be deleted` : isDeleting ? "Delete permanently?" : `Archive this ${label}?`}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {deleteBlocked
+            {isDiscardingMatch
+              ? t("phase2.discardMatchDescription")
+              : deleteBlocked
               ? impact.data?.has_screenings || impact.data?.in_screening
                 ? "This document stays in Archive because it’s linked to a screening."
                 : "Another document uses this file. Frontdesk keeps it in Archive."
@@ -172,7 +190,7 @@ export function DocumentActions({
             disabled={!canSubmit}
             loading={busy} loadingLabel={isDeleting ? "Queuing deletion" : "Archiving"}
             onClick={() => void changeArchive()}
-          >{isDeleting ? "Delete permanently" : "Archive"}</Button>}
+          >{isDiscardingMatch ? t("phase2.discardMatchConfirm") : isDeleting ? "Delete permanently" : "Archive"}</Button>}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

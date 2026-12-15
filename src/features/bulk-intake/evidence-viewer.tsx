@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { BookOpen, ChevronLeft, ChevronRight, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useResource } from "@/features/dashboard/ui";
 import { SourcePreviewSkeleton } from "./loading-skeletons";
+import { SourcePagePreview } from "./source-page-preview";
 import type { Citation } from "./types";
 
 type Word = { text: string; x: number; y: number; width: number; height: number };
@@ -44,21 +44,25 @@ function Transcript({ text, quote }: { text: string; quote: string }) {
   return <>{text.slice(0, start)}<mark className="rounded bg-amber-200 text-amber-950">{text.slice(start, end)}</mark>{text.slice(end)}</>;
 }
 
-export function EvidenceLink({ citation, onSelect }: { citation: Citation; onSelect: () => void }) {
+export function EvidenceLink({ citation, onSelect, label = "CV" }: {
+  citation: Citation; onSelect: () => void; label?: "CV" | "JD";
+}) {
   return <button type="button" onClick={onSelect}
     className="group flex w-full items-start gap-3 rounded-lg border bg-muted/25 p-3 text-left text-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-primary">
     <Quote size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
     <span className="min-w-0">
-      <span className="font-medium text-primary group-hover:underline">View CV page {citation.page}</span>
+      <span className="font-medium text-primary group-hover:underline">View {label} page {citation.page}</span>
       <span className="mt-1 block break-words text-muted-foreground">{citation.quote}</span>
     </span>
   </button>;
 }
 
-export function EvidenceViewer({ file, count, page, citation, onPage, savedPages, loadingSource }: {
+export function EvidenceViewer({
+  file, count, page, citation, onPage, savedPages, loadingSource, title = "Source evidence", magnify = false,
+}: {
   file: string | null; count: number; page: number; citation?: Citation;
   onPage: (page: number) => void; savedPages?: { number: number; text: string }[] | null;
-  loadingSource?: boolean;
+  loadingSource?: boolean; title?: string; magnify?: boolean;
 }) {
   const preview = useResource<Preview>(`/phase2/files/${file}/pages/${page}`, { enabled: Boolean(file && count), staleTime: 300_000 });
   const loading = loadingSource || Boolean(file && count && preview.isPending);
@@ -68,9 +72,9 @@ export function EvidenceViewer({ file, count, page, citation, onPage, savedPages
   const marks = matchedWords(words.map((word) => word.text), quote);
   const text = preview.data?.text ?? savedPages?.find((item) => item.number === page)?.text;
   return (
-    <aside id="source-evidence" aria-label="Source evidence" className="min-w-0 space-y-4 self-start rounded-xl border bg-card p-4 lg:sticky lg:top-4">
+    <aside id="source-evidence" aria-label={title} className="min-w-0 space-y-4 self-start rounded-xl border bg-card p-4 lg:sticky lg:top-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-semibold"><BookOpen size={18} aria-hidden="true" />Source evidence</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><BookOpen size={18} aria-hidden="true" />{title}</h2>
         {count > 0 && <div className="flex items-center gap-1 text-sm">
           <Button size="icon-sm" variant="outline" aria-label="Previous source page" disabled={page <= 1} onClick={() => onPage(page - 1)}>
             <ChevronLeft size={16} aria-hidden="true" />
@@ -83,15 +87,10 @@ export function EvidenceViewer({ file, count, page, citation, onPage, savedPages
       </div>
       {quote && <blockquote className="break-words border-l-2 border-amber-400 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">{quote}</blockquote>}
       {loading && <SourcePreviewSkeleton />}
-      {image && preview.data?.width && preview.data.height && (
-        <div className="relative overflow-hidden rounded-md border">
-          <Image unoptimized src={image} alt={`Source document, page ${page}`} width={preview.data.width} height={preview.data.height}
-            className="block h-auto w-full" />
-          {words.map((word, index) => marks[index] && <span key={index} aria-hidden="true"
-            className="pointer-events-none absolute rounded-xs bg-amber-300/40 ring-1 ring-inset ring-amber-500"
-            style={{ left: word.x * 100 + "%", top: word.y * 100 + "%", width: word.width * 100 + "%", height: word.height * 100 + "%" }} />)}
-        </div>
-      )}
+      {image && preview.data?.width && preview.data.height &&
+        <SourcePagePreview key={file + "/" + page} image={image} width={preview.data.width}
+          height={preview.data.height} page={page} highlights={words.filter((_, index) => marks[index])}
+          magnify={magnify} />}
       {quote && image && !marks.includes(true) && text &&
         <p className="text-xs text-muted-foreground">This page has no verified highlight coordinates. See the saved transcript below.</p>}
       {text && <details open={!image || Boolean(quote && !marks.includes(true))} className="rounded-md border p-3 text-sm" key={page + quote}>

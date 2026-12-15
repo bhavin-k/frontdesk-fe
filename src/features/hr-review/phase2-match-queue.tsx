@@ -13,9 +13,12 @@ import { Pagination, SelectFilter, useListControls, withReturn } from "@/feature
 import { ResultRowsSkeleton } from "@/features/bulk-intake/loading-skeletons";
 import type { Citation, Paged } from "@/features/bulk-intake/types";
 import { activeRuns, isEmptyRematch, matchQueue, RunStatus, usePhase2Summary, workspacePath } from "@/features/bulk-intake/workspace";
+import type { EvidenceReview } from "./phase2-evidence-actions";
 
 type Eligibility = {
   kind: "retrieval";
+  role?: string;
+  experience?: string;
   role_percent: number;
   role_reason: string;
   total_months: number;
@@ -30,6 +33,8 @@ type Gaps = { kind: "gaps"; items: string[] };
 export type Match = {
   resume_revision_id: string;
   job_revision_id: string;
+  opening_id?: string;
+  active?: boolean;
   full_name: string | null;
   title: string;
   score: string | number | null;
@@ -41,6 +46,8 @@ export type Match = {
   created_at: string;
   scored_at: string | null;
   cv_file_id: string | null;
+  jd_file_id?: string | null;
+  evidence_review?: EvidenceReview;
   decision: "accept" | "reject" | null;
   decision_source?: "queue" | "manual_review" | null;
   actionable?: boolean;
@@ -102,7 +109,7 @@ export function MatchQueuePage() {
   const viewDescription = mode === "history"
     ? t("phase2.scoreHistoryHint")
     : mode === "uncertain"
-      ? "Pairs that need clarification on role alignment or experience before they can be graded."
+      ? t("phase2.evidenceQueueHint")
       : "Active pairs with a final grade above the review cutoff that are awaiting an HR decision.";
   return <section className="space-y-5">
     <PageIntro title="CV–JD matches" description={summary.data
@@ -143,16 +150,25 @@ export function MatchQueuePage() {
             const context = match.evidence.find((item) => item.kind === "retrieval");
             const date = match.scored_at ?? match.created_at;
             const detail = workspacePath + "/matches/" + match.resume_revision_id + "/" + match.job_revision_id;
+            const detailHref = withReturn(detail, controls.here);
             return <tr key={match.resume_revision_id + match.job_revision_id} className="hover:bg-muted/30">
               <td className="min-w-44 px-4 py-3">
-                <Link className="inline-flex items-center gap-1.5 font-medium hover:underline" href={withReturn(detail, controls.here)}>
-                  {match.full_name ?? "Candidate"} <ArrowUpRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                </Link>
+                {mode === "uncertain"
+                  ? <p className="font-medium">{match.full_name ?? "Candidate"}</p>
+                  : <Link className="inline-flex items-center gap-1.5 font-medium hover:underline" href={detailHref}>
+                    {match.full_name ?? "Candidate"} <ArrowUpRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </Link>}
                 <p className="text-xs text-muted-foreground">{match.title}</p>
               </td>
               <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">{match.score !== null ? percent(match.score) : "—"}</td>
               <td className="px-4 py-3 tabular-nums">{context ? context.role_percent + "%" : "—"}</td>
-              <td className="px-4 py-3"><DocumentStatus status={match.decision ?? (mode === "pending" ? "needs_review" : match.status)} /></td>
+              <td className="space-y-1 px-4 py-3">
+                <DocumentStatus status={match.decision ?? (mode === "pending" ? "needs_review" : match.status)} />
+                {mode === "uncertain" && <Link className="block text-xs font-medium text-primary hover:underline" href={detailHref}
+                  aria-label={t("phase2.evidenceReviewPair", { candidate: match.full_name ?? "Candidate", title: match.title })}>
+                  {t("phase2.evidenceReviewAction")}
+                </Link>}
+              </td>
               <td className="whitespace-nowrap px-4 py-3 text-muted-foreground"><time dateTime={date}>{displayTime(date)}</time></td>
             </tr>;
           })}</tbody>
