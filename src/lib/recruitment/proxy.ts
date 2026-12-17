@@ -32,6 +32,7 @@ const rules = [
   ["PATCH", `${tenant}/phase2/files/${uuid}/identity`],
   ["GET", `${tenant}/phase2/summary`],
   ["GET", `${tenant}/phase2/jds`],
+  ["POST", `${tenant}/phase2/jds`],
   ["GET", `${tenant}/phase2/cvs`],
   ["GET", `${tenant}/phase2/cvs/${uuid}`],
   ["POST", `${tenant}/phase2/cvs/${uuid}/rematch`],
@@ -59,21 +60,10 @@ const rules = [
   ["GET", `${tenant}/ats/question-sets`],
   ["POST", `${tenant}/ats/question-sets`],
   ["POST", `${tenant}/ats/question-sets/import`],
+  ["PATCH", `${tenant}/ats/openings/${uuid}/screening-information`],
   ["POST", `${tenant}/ats/question-sets/${uuid}/assign`],
   ["GET", `${tenant}/cv-uploads/${uuid}`],
   ["GET", `${tenant}/cv-uploads/${uuid}/file`],
-  ["GET", `${tenant}/mailbox-providers`],
-  ["GET", `${tenant}/mailboxes`],
-  ["POST", `${tenant}/mailboxes`],
-  ["POST", `${tenant}/mailboxes/imap`],
-  ["POST", `${tenant}/mailboxes/${uuid}/imap-credentials`],
-  ["GET", `${tenant}/mailboxes/${uuid}`],
-  ["PATCH", `${tenant}/mailboxes/${uuid}`],
-  ["DELETE", `${tenant}/mailboxes/${uuid}`],
-  ["GET", `${tenant}/mailboxes/${uuid}/folders`],
-  ["POST", `${tenant}/mailboxes/${uuid}/sync`],
-  ["POST", "/mailbox-oauth/(gmail|microsoft)/callback"],
-  ["GET", `${tenant}/mail-intake`],
   ["GET", `${tenant}/candidates`],
   ["GET", `${tenant}/candidates/${uuid}`],
   ["PATCH", `${tenant}/candidates/${uuid}`],
@@ -86,11 +76,6 @@ const rules = [
   ["GET", `${tenant}/applications/${uuid}/role-assessments/${uuid}`],
   ["POST", `${tenant}/applications/${uuid}/review-decisions`],
   ["GET", `${tenant}/review-queue`],
-  ["GET", `${tenant}/screening-requests`],
-  ["GET", `${tenant}/screening-requests/${uuid}`],
-  ["POST", `${tenant}/screening-requests/${uuid}/actions`],
-  ["GET", `${tenant}/screening-settings`],
-  ["PATCH", `${tenant}/screening-settings`],
   ["GET", `${tenant}/retention-settings`],
   ["PATCH", `${tenant}/retention-settings`],
   ["GET", `${tenant}/openings/${uuid}/publication`],
@@ -101,13 +86,6 @@ const rules = [
   ["GET", `${tenant}/company-services`],
   ["GET", `${tenant}/usage`],
   ["GET", `${tenant}/notifications`],
-  ["GET", `${tenant}/email-templates`],
-  ["POST", `${tenant}/email-templates`],
-  ["PATCH", `${tenant}/email-templates/${uuid}`],
-  ["POST", `${tenant}/email-preview`],
-  ["POST", `${tenant}/email-messages`],
-  ["GET", `${tenant}/candidates/${uuid}/email-preference`],
-  ["PATCH", `${tenant}/candidates/${uuid}/email-preference`],
   ["GET", `${tenant}/hiring-analytics`],
   ["GET", `${tenant}/search`],
   ["GET", `${tenant}/alerts`],
@@ -234,7 +212,7 @@ export async function forwardRecruitmentRequest(
                     : /\/documents\//.test(path)
                       ? ["expected_revision"]
                       : path.endsWith("/ats/pipeline")
-                        ? ["limit", "offset", "opening", "candidate", "step", "q"]
+                        ? ["limit", "offset", "opening", "candidate", "step", "q", "interview_ready"]
                         : path.endsWith("/ats/question-sets")
                           ? ["opening"]
                           : path.endsWith("/phase2/matches")
@@ -266,9 +244,6 @@ export async function forwardRecruitmentRequest(
     path.endsWith("/ats/question-sets/import") ||
     /\/phase2\/batches\/[^/]+\/files\/[^/]+$/.test(path)
   );
-  const imapVerification =
-    request.method === "POST" &&
-    (path.endsWith("/mailboxes/imap") || path.endsWith("/imap-credentials"));
   const applicationReview =
     /\/applications\/[^/]+(?:\/(?:match-results|review-decisions))?$/.test(
       path,
@@ -324,7 +299,6 @@ export async function forwardRecruitmentRequest(
           ? 180000
           : upload ||
               jobFiles ||
-              imapVerification ||
               applicationReview ||
               openingSave
             ? 60000

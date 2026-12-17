@@ -1,4 +1,2 @@
-import { NewOpeningPage } from "@/features/dashboard/openings";
-export default function Page() {
-  return <NewOpeningPage />;
-}
+import { OpeningForm } from "@/features/ats/opening-form";
+export default function Page() { return <OpeningForm />; }

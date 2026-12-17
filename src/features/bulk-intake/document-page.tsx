@@ -35,6 +35,7 @@ export function JobPage({ opening }: { opening: string }) {
   const [page, setPage] = useState(1);
   const job = useResource<JobDetails>("/phase2/jds/" + opening, {
     poll: (data) => data && (publicationInProgress.has(data.publication_job?.status ?? "")
+      || (data.opening_form?.has_attachment && !data.file_id && !data.published)
       || data.match_run && activeRuns.has(data.match_run.status)) ? 3000 : false,
   });
   const current = job.data;
@@ -48,11 +49,15 @@ export function JobPage({ opening }: { opening: string }) {
       <PageIntro title={current.title} description="Job description"
         actions={<div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" render={<Link href={"/dashboard/pipeline?opening=" + current.id} />}>View pipeline</Button>
-          <Button variant="outline" render={<Link href={"/dashboard/question-studio?opening=" + current.id} />}>Screening questions</Button>
+          <Button variant="outline" render={<Link href={"/dashboard/question-studio?opening=" + current.id} />}>Set up screening questions</Button>
           {!current.archived && <Button variant="outline" render={<Link href={workspacePath + "?kind=jd&opening=" + current.id} />}>Replace JD</Button>}
           <DocumentStatus status={current.archived ? "archived" : publishing ? "publishing" : current.published ? "published" : "draft"} />
           {!current.archived && <DocumentActions id={current.id} kind="jd" name={current.title} />}
         </div>} />
+      {Boolean(current.conflicts?.length) && <div className="rounded-xl border border-amber-600/40 p-4 text-sm" role="status">
+        <p className="font-semibold">Check the job requirements</p>
+        {current.conflicts?.map((conflict) => <p key={conflict}>{conflict}</p>)}
+      </div>}
       {current.match_run && <RunStatus run={current.match_run} showTitle={false} />}
       {publication?.status === "failed" && <p className="rounded-lg border bg-card p-3 text-sm" role="status">
         {publication.last_error_code
@@ -65,6 +70,10 @@ export function JobPage({ opening }: { opening: string }) {
           {current.additional_details && <section className={section}>
             <h2 className="font-semibold">Additional details</h2>
             <p className="whitespace-pre-wrap text-sm">{current.additional_details}</p>
+          </section>}
+          {current.opening_form && <section className={section}>
+            <h2 className="font-semibold">Opening form</h2>
+            <p className="whitespace-pre-wrap text-sm">{current.opening_form.description}</p>
           </section>}
           <FactItems facts={current.facts} />
         </div>
@@ -114,7 +123,7 @@ export function CandidateCVPage({ revision }: { revision: string }) {
       data.match_run && activeRuns.has(data.match_run.status)) ? 3000 : false,
   });
   return <div className="space-y-4">
-    <BackLink fallback="/dashboard/candidates" label="Back to candidates" />
+    <BackLink fallback={workspacePath + "/cvs"} label="Back to candidate CVs" />
     {cv.error && <ErrorNotice error={cv.error} retrying={cv.isFetching} retry={() => void cv.refetch()} />}
     {cv.isPending && <DocumentDetailSkeleton label="Loading candidate CV" />}
     {cv.data && <CVContent file={cv.data} />}
@@ -127,6 +136,7 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
   const facts = file.facts;
   if (!facts) return null;
   const experience = file.experience;
+  const notes = "candidate_notes" in file ? file.candidate_notes : null;
   const documentedMonths = experience && (experience.months > 0 || !experience.dates_incomplete)
     ? t("phase2.documentedMonths", { count: experience.months })
     : t("phase2.experienceUnavailable");
@@ -191,6 +201,10 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
             {!!entry.responsibilities.length && <p>{entry.responsibilities.join(" · ")}</p>}
             <EvidenceLink citation={entry.evidence} onSelect={() => select(entry.evidence)} />
           </div>)}
+        </section>}
+        {notes && <section className={section}>
+          <h2 className="font-semibold">Candidate notes</h2>
+          <p className="whitespace-pre-wrap text-sm">{notes}</p>
         </section>}
         <FactItems facts={facts} />
         {!!facts.projects?.length && <section className={section}>

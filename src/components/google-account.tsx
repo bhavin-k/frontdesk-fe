@@ -23,12 +23,7 @@ export function GoogleAccount({ email, enabled, linked, initialError }: {
     setPending(true);
     setError(null);
     try {
-      const result = await authClient.linkSocial({
-        provider: "google",
-        callbackURL: "/dashboard/settings/account",
-        errorCallbackURL: "/dashboard/settings/account",
-        loginHint: email,
-      });
+      const result = await authClient.linkSocial();
       if (result.error) {
         setError(result.error.status === 429 ? copy.rateLimited : copy.googleFailed);
         setPending(false);

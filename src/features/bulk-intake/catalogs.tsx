@@ -73,9 +73,12 @@ export function CatalogPage({ kind, archived = false }: { kind: IntakeKind; arch
         </nav>}
       /> : <PageIntro title={jobs ? "Openings" : "Candidates"}
         description={jobs ? "Find openings by category and view their job descriptions." : "Find candidates, open their CVs, and see which openings they match."}
-        actions={<Link href={workspacePath + "?kind=" + kind} className={buttonVariants()}>
-          {jobs ? "Upload JDs" : "Upload CVs"}
-        </Link>} />}
+        actions={<div className="flex flex-wrap gap-2">
+          <Link href={workspacePath + "?kind=" + kind} className={buttonVariants({ variant: jobs ? "outline" : "default" })}>
+            {jobs ? "Upload JDs" : "Upload CVs"}
+          </Link>
+          {jobs && <Link href="/dashboard/openings/new" className={buttonVariants()}>Create opening</Link>}
+        </div>} />}
       {jobs && <div className="flex flex-wrap gap-2" role="group" aria-label="Job categories">
         {[["", "All categories"] as const, ...families].map(([key, label]) =>
           <Button key={key} size="sm" variant={category === key ? "default" : "outline"}

@@ -1,56 +1,36 @@
 import "server-only";
-import { createHash } from "node:crypto";
-import { Pool } from "pg";
-import { readAuthConfig } from "./config";
-import { createRecruitmentAuth } from "./create-auth";
+import { NextResponse } from "next/server";
+import { apiOrigin } from "@/lib/recruitment/http";
+import { appOrigin } from "./config";
 
-type Auth = ReturnType<typeof createRecruitmentAuth>;
-const globalAuth = globalThis as typeof globalThis & {
-  recruitmentAuth?: Promise<Auth>;
-  recruitmentAuthConfigKey?: string;
-  recruitmentAuthPool?: Pool;
-};
+export const ACCESS_COOKIE = "frontdesk.access";
+export const REFRESH_COOKIE = "frontdesk.refresh";
+export const GOOGLE_COOKIE = "frontdesk.google";
+export const REFRESH_SECONDS = 7 * 24 * 60 * 60;
 
-export function getAuth(): Promise<Auth> {
-  const config = readAuthConfig();
-  // Bump the policy version when changing auth behavior during a long-lived dev session.
-  const key = createHash("sha256").update(JSON.stringify({ policyVersion: 3, config })).digest("hex");
-  if (!globalAuth.recruitmentAuth || globalAuth.recruitmentAuthConfigKey !== key) {
-    const previousPool = globalAuth.recruitmentAuthPool;
-    globalAuth.recruitmentAuthConfigKey = key;
-    globalAuth.recruitmentAuth = initializeAuth(config).catch((error: unknown) => {
-      if (globalAuth.recruitmentAuthConfigKey === key) globalAuth.recruitmentAuth = undefined;
-      throw error;
-    });
-    void previousPool?.end().catch(() => undefined);
-  }
-  return globalAuth.recruitmentAuth;
+export type Tokens = { access_token: string; refresh_token: string; expires_in: number };
+
+export function backendAuth(path: string, method: string, body?: unknown, token?: string) {
+  return fetch(new URL("/api/v1/auth/" + path, apiOrigin(process.env.RECRUITMENT_API_BASE_URL ?? "http://127.0.0.1:8000")), {
+    method,
+    headers: {
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(token ? { authorization: "Bearer " + token } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(20000),
+  });
 }
 
-async function initializeAuth(config: ReturnType<typeof readAuthConfig>): Promise<Auth> {
-  const pool = new Pool({
-    connectionString: config.databaseURL,
-    max: 10,
-    connectionTimeoutMillis: 20_000,
-    // Reuse the connection across dashboard visits without caching authenticated sessions.
-    idleTimeoutMillis: 120_000,
-    keepAlive: true,
-    keepAliveInitialDelayMillis: 10_000,
+export function setAuthCookie(response: NextResponse, name: string, value: string, maxAge: number) {
+  response.cookies.set(name, value, {
+    path: "/", httpOnly: true, sameSite: "lax", secure: appOrigin().startsWith("https:"), maxAge,
   });
-  globalAuth.recruitmentAuthPool = pool;
-  // Do not log database errors here: connection details can contain credentials.
-  pool.on("error", () => console.error("Recruitment authentication database connection failed."));
-  try {
-    const result = await pool.query<{ current_user: string; rolsuper: boolean; rolbypassrls: boolean }>(
-      "SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user",
-    );
-    const role = result.rows[0];
-    if (!role || role.current_user !== "recruitment_auth" || role.rolsuper || role.rolbypassrls) {
-      throw new Error("Authentication requires the restricted recruitment_auth database role.");
-    }
-    return createRecruitmentAuth(pool, config);
-  } catch (error) {
-    await pool.end();
-    throw error;
-  }
+}
+
+export function setTokens(response: NextResponse, tokens: Tokens) {
+  setAuthCookie(response, ACCESS_COOKIE, tokens.access_token, tokens.expires_in);
+  setAuthCookie(response, REFRESH_COOKIE, tokens.refresh_token, REFRESH_SECONDS);
 }

@@ -35,13 +35,7 @@ export function AuthCard({ mode, googleEnabled = false, initialError = null }: {
     setError(null);
     setGooglePending(true);
     try {
-      const result = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: "/dashboard",
-        newUserCallbackURL: "/dashboard",
-        errorCallbackURL: signup ? "/signup" : "/login",
-        requestSignUp: signup,
-      });
+      const result = await authClient.signIn.social();
       if (result.error) {
         setError(result.error.status === 429 ? copy.rateLimited : copy.googleFailed);
         setGooglePending(false);
@@ -80,9 +74,9 @@ export function AuthCard({ mode, googleEnabled = false, initialError = null }: {
         const message =
           result.error.status === 429
             ? copy.rateLimited
-            : code === "INVALID_EMAIL_OR_PASSWORD"
+            : code === "INVALID_CREDENTIALS"
               ? copy.invalidCredentials
-              : code.startsWith("USER_ALREADY_EXISTS")
+              : code === "ACCOUNT_CONFLICT"
                 ? copy.duplicateEmail
                 : code.startsWith("PASSWORD_TOO_")
                   ? copy.invalidPassword
@@ -205,16 +199,6 @@ export function AuthCard({ mode, googleEnabled = false, initialError = null }: {
           </FieldGroup>
         </fieldset>
       </form>
-      {!signup && (
-        <p className="text-center text-sm">
-          <Link
-            className="font-medium underline-offset-4 hover:underline"
-            href="/forgot-password"
-          >
-            {copy.forgotPassword}
-          </Link>
-        </p>
-      )}
       <p className="text-center text-sm text-muted-foreground">
         {signup ? copy.existingAccount : copy.newAccount}{" "}
         <Link

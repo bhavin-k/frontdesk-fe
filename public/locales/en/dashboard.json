@@ -456,6 +456,24 @@
     "goodEvening": "Good evening, {{name}}",
     "emailSource": "Email"
   },
+  "screeningInformation": {
+    "title": "Details to collect before booking",
+    "hint": "Select what this opening requires. Frontdesk asks candidates for details that are missing. Changes apply to new invitations.",
+    "save": "Save required details",
+    "saved": "Required details saved.",
+    "saveFailed": "Could not save the required details.",
+    "pending": "Waiting for",
+    "collected": "Details collected for screening",
+    "fields": {
+      "full_name": "Full name",
+      "phone": "Phone number",
+      "current_city": "Current city",
+      "notice_period": "Notice period or start date",
+      "expected_salary": "Expected compensation",
+      "relocation": "Willingness to relocate",
+      "work_mode": "Work-mode preference"
+    }
+  },
   "phase2": {
     "intake": "Bulk document intake",
     "intakeHint": "Choose CVs or JDs to upload up to 30 PDF or DOCX files, 10 MB per file.",
