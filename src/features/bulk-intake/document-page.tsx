@@ -41,12 +41,15 @@ export function JobPage({ opening }: { opening: string }) {
   const publication = current?.publication_job;
   const publishing = publicationInProgress.has(publication?.status ?? "");
   return <div className="space-y-4">
-    <BackLink fallback={workspacePath + "/jds"} label="Back to JDs" />
+    <BackLink fallback="/dashboard/openings" label="Back to openings" />
     {job.error && <ErrorNotice error={job.error} retrying={job.isFetching} retry={() => void job.refetch()} />}
     {job.isPending && <DocumentDetailSkeleton label="Loading job description" />}
     {current && <>
       <PageIntro title={current.title} description="Job description"
-        actions={<div className="flex items-center gap-2">
+        actions={<div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" render={<Link href={"/dashboard/pipeline?opening=" + current.id} />}>View pipeline</Button>
+          <Button variant="outline" render={<Link href={"/dashboard/question-studio?opening=" + current.id} />}>Screening questions</Button>
+          {!current.archived && <Button variant="outline" render={<Link href={workspacePath + "?kind=jd&opening=" + current.id} />}>Replace JD</Button>}
           <DocumentStatus status={current.archived ? "archived" : publishing ? "publishing" : current.published ? "published" : "draft"} />
           {!current.archived && <DocumentActions id={current.id} kind="jd" name={current.title} />}
         </div>} />
@@ -59,6 +62,10 @@ export function JobPage({ opening }: { opening: string }) {
       <div className={layout}>
         <div className="min-w-0 space-y-5">
           {!current.archived && <JDForm key={current.revision_id} job={current} indexing={publishing} reload={job.refetch} />}
+          {current.additional_details && <section className={section}>
+            <h2 className="font-semibold">Additional details</h2>
+            <p className="whitespace-pre-wrap text-sm">{current.additional_details}</p>
+          </section>}
           <FactItems facts={current.facts} />
         </div>
         <EvidenceViewer file={current.file_id} count={current.pages?.length ?? 0} page={page}
@@ -107,7 +114,7 @@ export function CandidateCVPage({ revision }: { revision: string }) {
       data.match_run && activeRuns.has(data.match_run.status)) ? 3000 : false,
   });
   return <div className="space-y-4">
-    <BackLink fallback={workspacePath + "/cvs"} label="Back to CVs" />
+    <BackLink fallback="/dashboard/candidates" label="Back to candidates" />
     {cv.error && <ErrorNotice error={cv.error} retrying={cv.isFetching} retry={() => void cv.refetch()} />}
     {cv.isPending && <DocumentDetailSkeleton label="Loading candidate CV" />}
     {cv.data && <CVContent file={cv.data} />}
@@ -131,6 +138,7 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
     <PageIntro title={facts.name || file.name || facts.title} description={facts.title}
       actions={<div className="flex flex-wrap items-center gap-2">
         {file.status && <DocumentStatus status={file.status} />}
+        {"candidate_id" in file && <Button variant="outline" render={<Link href={"/dashboard/pipeline?candidate=" + file.candidate_id} />}>View applications</Button>}
         {file.revision_id && <Button variant="outline" render={<Link href={matchQueue(undefined, file.revision_id, "history")} />}>View matches</Button>}
         {file.id && file.status !== "archived" && <DocumentActions
           id={file.id} kind="cv" name={facts.name || file.name || facts.title}
@@ -141,7 +149,7 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
     {"match_run" in file && file.match_run && <RunStatus run={file.match_run} showTitle={false} />}
     <div className={layout}>
       <div className="min-w-0 space-y-5">
-        {file.status === "identity_review" && file.id && "retryable" in file && <IdentityForm file={file} />}
+        {(file.status === "identity_review" || file.contact_needed) && file.id && <IdentityForm file={file} />}
         {"accepted" in file && !!file.accepted.length && <section className={section}>
           <h2 className="font-semibold">Shortlisted for</h2>
           <ul className="space-y-2">

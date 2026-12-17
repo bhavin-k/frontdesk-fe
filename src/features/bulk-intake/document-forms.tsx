@@ -16,7 +16,9 @@ const field = "mt-1.5 w-full border-border bg-background";
 const area = field + " rounded-md border px-3 py-2 text-sm";
 const section = "space-y-4 rounded-xl border bg-card p-5";
 
-export function IdentityForm({ file }: { file: FileDetails }) {
+export function IdentityForm({ file }: {
+  file: Pick<FileDetails, "facts" | "batch_id"> & { id: string | null; revision_id: string | null };
+}) {
   const { base } = useBusiness();
   const router = useRouter();
   const refresh = useRefreshPhase2();
@@ -25,7 +27,7 @@ export function IdentityForm({ file }: { file: FileDetails }) {
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!base || busy) return;
+    if (!base || !file.id || busy) return;
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name")).trim();
     const email = String(form.get("email")).trim();
@@ -37,9 +39,7 @@ export function IdentityForm({ file }: { file: FileDetails }) {
         method: "PATCH", body: JSON.stringify({ name, email }),
       });
       refresh();
-      toast.success("Matching queued", {
-        description: "Candidate identity is confirmed. Frontdesk will check active JDs after indexing.",
-      });
+      toast.success(file.revision_id ? "Contact details saved" : "Matching queued");
       router.replace(withReturn(workspacePath + "/cvs/" + result.revision_id,
         file.batch_id ? workspacePath + "/" + file.batch_id : workspacePath + "/cvs"));
     } catch (cause) {
@@ -50,7 +50,7 @@ export function IdentityForm({ file }: { file: FileDetails }) {
   }
 
   return <form className={section} onSubmit={(event) => void submit(event)}>
-    <h2 className="font-semibold">Confirm candidate identity</h2>
+    <h2 className="font-semibold">{file.revision_id ? "Contact details needed" : "Confirm candidate identity"}</h2>
     <div className="grid gap-4 sm:grid-cols-2">
       <label htmlFor="phase2-candidate-name" className="text-sm font-medium">Full name
         <Input id="phase2-candidate-name" className={field} name="name" required maxLength={200} defaultValue={file.facts?.name ?? ""} />
@@ -61,7 +61,7 @@ export function IdentityForm({ file }: { file: FileDetails }) {
     </div>
     {error && <ErrorNotice error={error} />}
     <Button type="submit" className="min-w-56" loading={busy} loadingLabel="Confirming candidate identity">
-      Confirm and start matching
+      {file.revision_id ? "Save contact details" : "Confirm and start matching"}
     </Button>
   </form>;
 }

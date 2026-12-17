@@ -1,6 +1,7 @@
 # Local configuration and credentials
 .env*
 !.env.example
+!.env.docker.example
 .local/
 .local-notes/
 .secrets/

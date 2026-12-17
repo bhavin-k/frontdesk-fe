@@ -95,7 +95,7 @@ export function DashboardToolbar({
             </span>
             <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate font-semibold">
-              {detailTitle ?? t(`nav.${current}`)}
+              {detailTitle ?? (current === "uploads" ? "Uploads" : t(`nav.${current}`))}
             </span>
             {pathname.startsWith("/dashboard/settings/") && (
               <>

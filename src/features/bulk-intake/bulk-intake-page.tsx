@@ -8,6 +8,7 @@ import { ArrowUpRight, ClipboardCheck, FileText, UploadCloud, Users } from "luci
 import { api, displayTime } from "@/features/recruitment/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { useBusiness } from "@/features/dashboard/business-context";
 import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
 import { Pagination, useListControls } from "./list-controls";
@@ -31,11 +32,13 @@ export async function uploadRow(base: string, batchId: string, rowId: string, fi
 export function BulkIntakePage() {
   const params = useSearchParams();
   const kind = params.get("kind") === "jd" ? "jd" : "cv";
+  const opening = kind === "jd" ? params.get("opening") : null;
   return <section className="space-y-5">
-    <PageIntro title="Document intake" description="Upload CVs and job descriptions, then track each file through review." />
+    <PageIntro title={opening ? "Replace job description" : "Uploads"}
+      description="Frontdesk reads and matches your documents automatically." />
     <IntakeMetrics />
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
-      <IntakeForm key={kind} kind={kind} />
+      <IntakeForm key={kind + (opening ?? "")} kind={kind} opening={opening} />
       <RecentBatches />
     </div>
   </section>;
@@ -64,13 +67,14 @@ function IntakeMetrics() {
   </div>;
 }
 
-function IntakeForm({ kind }: { kind: IntakeKind }) {
+function IntakeForm({ kind, opening }: { kind: IntakeKind; opening: string | null }) {
   const { t } = useTranslation("dashboard");
   const { base } = useBusiness();
   const router = useRouter();
   const controls = useListControls();
   const refresh = useRefreshPhase2();
   const [files, setFiles] = useState<File[]>([]);
+  const [notes, setNotes] = useState<string[]>([]);
   const [progress, setProgress] = useState<number>();
   const [stored, setStored] = useState(0);
   const [error, setError] = useState<Error>();
@@ -82,9 +86,11 @@ function IntakeForm({ kind }: { kind: IntakeKind }) {
     const invalid = selected.find((file) => !/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > maxBytes);
     setBatchId(undefined);
     setStored(0);
-    if (selected.length > maxFiles || invalid) {
+    setNotes([]);
+    if ((opening && selected.length > 1) || selected.length > maxFiles || invalid) {
       setFiles([]);
-      setError(new Error(invalid ? invalid.name + " must be a non-empty PDF or DOCX up to 10 MB." : t("phase2.tooMany")));
+      const limit = opening ? "Choose one replacement job description." : t("phase2.tooMany");
+      setError(new Error(invalid ? invalid.name + " must be a non-empty PDF or DOCX up to 10 MB." : limit));
     } else {
       setFiles(selected);
       setError(undefined);
@@ -101,7 +107,10 @@ function IntakeForm({ kind }: { kind: IntakeKind }) {
     try {
       const batch = await api<Batch>(base + "/phase2/batches", {
         method: "POST", body: JSON.stringify({
-          id, kind, files: files.map(({ name, size }) => ({ name, size })),
+          id, kind, ...(opening ? { opening_id: opening } : {}),
+          files: files.map(({ name, size }, index) => ({
+            name, size, ...(notes[index]?.trim() ? { additional_details: notes[index].trim() } : {}),
+          })),
         }),
       });
       let uploaded = 0;
@@ -125,13 +134,13 @@ function IntakeForm({ kind }: { kind: IntakeKind }) {
 
   return <div className="space-y-4">
     <div className="space-y-4 rounded-xl border bg-card p-5">
-      <div className="flex flex-wrap gap-2">
+      {!opening && <div className="flex flex-wrap gap-2">
         {(["cv", "jd"] as const).map((type) => <Button key={type} variant={type === kind ? "default" : "outline"}
           aria-pressed={type === kind} disabled={busy}
           onClick={() => controls.change({ kind: type === "cv" ? "" : type })}>
           {type === "cv" ? "Upload CVs" : "Upload JDs"}
         </Button>)}
-      </div>
+      </div>}
       <div className="relative rounded-xl border border-dashed border-primary/40 bg-primary/5 p-5 text-center sm:p-7"
         onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
           event.preventDefault();
@@ -142,17 +151,27 @@ function IntakeForm({ kind }: { kind: IntakeKind }) {
         <p id="upload-limit" className="mt-1 text-sm text-muted-foreground">PDF or DOCX · up to 30 files · 10 MB each</p>
         <label className="mt-4 inline-flex cursor-pointer rounded-md border bg-background px-3 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-primary">
           Choose files
-          <input className="sr-only" type="file" multiple accept=".pdf,.docx" aria-describedby="upload-limit"
+          <input className="sr-only" type="file" multiple={!opening} accept=".pdf,.docx" aria-describedby="upload-limit"
             disabled={busy || !base} onChange={(event) => {
               select(Array.from(event.target.files ?? []));
               event.target.value = "";
             }} />
         </label>
       </div>
-      {!!files.length && <ul className="max-h-48 divide-y overflow-auto rounded-lg border text-sm">
-        {files.map((file, index) => <li key={index} className="flex items-center gap-2 p-2.5">
-          <FileText size={15} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="break-all">{file.name}</span>
+      {!!files.length && <ul className="max-h-96 divide-y overflow-auto rounded-lg border text-sm">
+        {files.map((file, index) => <li key={index} className="space-y-2 p-3">
+          <div className="flex items-center gap-2">
+            <FileText size={15} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="break-all">{file.name}</span>
+          </div>
+          {kind === "jd" && <label htmlFor={`jd-notes-${index}`} className="block text-sm font-medium">Additional details (optional)
+            <Textarea id={`jd-notes-${index}`} className="mt-1" rows={2} maxLength={4000} disabled={busy || Boolean(batchId)}
+              placeholder="Add hiring context for this job description"
+              value={notes[index] ?? ""} onChange={(event) => {
+                const value = event.target.value;
+                setNotes((current) => Object.assign([...current], { [index]: value }));
+              }} />
+          </label>}
         </li>)}
       </ul>}
       {error && <ErrorNotice error={error} />}

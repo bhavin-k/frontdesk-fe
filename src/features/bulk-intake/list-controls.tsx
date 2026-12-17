@@ -6,7 +6,6 @@ import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { workspacePath } from "./workspace";
 
 const size = 20;
 const debounceMs = 300;
@@ -94,15 +93,13 @@ export function Pagination({ total, page, size, onPage }: {
 }
 
 export function withReturn(href: string, source: string) {
-  return href + "?from=" + encodeURIComponent(source);
+  return href + (href.includes("?") ? "&" : "?") + "from=" + encodeURIComponent(source);
 }
 
 export function BackLink({ fallback, label }: { fallback: string; label: string }) {
   const from = useSearchParams().get("from");
   const path = from?.split("?")[0];
-  const allowed = path === workspacePath || (
-    path?.startsWith(workspacePath + "/") && /^[/\w-]+$/.test(path)
-  );
+  const allowed = path && /^\/dashboard(?:\/[\w-]+)*$/.test(path);
   return <Button variant="ghost" size="sm" render={<Link href={allowed && from ? from : fallback} />}>
     <ChevronLeft size={16} aria-hidden="true" /> {label}
   </Button>;

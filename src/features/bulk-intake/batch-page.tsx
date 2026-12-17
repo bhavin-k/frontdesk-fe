@@ -62,8 +62,9 @@ function FileRow({ file, batch, refresh }: { file: BatchFile; batch: string; ref
   const { base } = useBusiness();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error>();
-  const details = file.opening_id ? "/jds/" + file.opening_id : file.revision_id && file.status !== "identity_review"
-    ? "/cvs/" + file.revision_id : "/files/" + file.id;
+  const details = file.opening_id ? "/dashboard/openings/" + file.opening_id + "?view=uploaded"
+    : file.revision_id && file.status !== "identity_review"
+      ? "/dashboard/candidates/" + file.revision_id + "?view=uploaded" : workspacePath + "/files/" + file.id;
   const canOpen = !["awaiting_upload", "queued", "deleted"].includes(file.status);
   const label = file.status === "identity_review" ? "Confirm CV" : file.opening_id ? "Open JD" : "Open file";
 
@@ -85,7 +86,8 @@ function FileRow({ file, batch, refresh }: { file: BatchFile; batch: string; ref
       <div className="flex min-w-0 items-center gap-3">
         <FileText size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0"><strong className="block break-all text-sm">{file.name}</strong>
-          {file.code && <p className="text-xs text-muted-foreground">{t("phase2.codes." + file.code, { defaultValue: file.code })}</p>}
+          {file.code && <p className="text-xs text-muted-foreground">{t("phase2.codes." + file.code, { defaultValue: "This file needs attention." })}</p>}
+          {file.contact_needed && <p className="text-xs text-muted-foreground">Contact details needed before outreach</p>}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -94,7 +96,7 @@ function FileRow({ file, batch, refresh }: { file: BatchFile; batch: string; ref
           loadingLabel="Retrying file" onClick={() => void execute(
           () => api(base + "/phase2/files/" + file.id + "/retry", { method: "POST", body: "{}" }),
         )}>Retry</Button>}
-        {canOpen && <Button size="sm" variant="ghost" render={<Link href={withReturn(workspacePath + details, workspacePath + "/" + batch)} />}>
+        {canOpen && <Button size="sm" variant="ghost" render={<Link href={withReturn(details, workspacePath + "/" + batch)} />}>
           {label} <ArrowUpRight size={14} aria-hidden="true" />
         </Button>}
       </div>

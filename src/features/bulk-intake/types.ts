@@ -8,6 +8,7 @@ export type BatchFile = {
   retryable: boolean;
   revision_id: string | null;
   opening_id: string | null;
+  contact_needed?: boolean;
 };
 
 export type Batch = { id: string; kind: IntakeKind; files: BatchFile[] };
@@ -86,11 +87,13 @@ export type CVDetails = {
   kind: "cv";
   batch_id: string | null;
   revision_id: string;
+  candidate_id: string;
   status: string | null;
   facts: DocumentFacts;
   indexed: boolean;
   page_count: number;
   phone_e164: string | null;
+  contact_needed?: boolean;
   experience?: DocumentedExperience | null;
   accepted: { opening_id: string; job_revision_id: string; title: string }[];
   match_run: MatchRun | null;
@@ -103,6 +106,7 @@ export type JobDetails = {
   published: boolean;
   archived?: boolean;
   publication_job: { status: string; last_error_code: string | null } | null;
+  additional_details?: string;
   facts: DocumentFacts;
   pages: { number: number; text: string }[];
   file_id: string | null;

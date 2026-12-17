@@ -3,7 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Archive, ArrowUpRight, ClipboardCheck, FileText, Files, LoaderCircle, Upload } from "lucide-react";
+import { Archive, ArrowUpRight, LoaderCircle, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -20,10 +20,7 @@ const idlePollMs = 15000;
 const notificationWindowMs = 120_000;
 export const activeRuns = new Set(["queued", "retrying", "searching", "matching", "grading"]);
 const links = [
-  ["Intake", "", Upload],
-  ["JDs", "/jds", FileText],
-  ["CVs", "/cvs", Files],
-  ["Matches", "/matches", ClipboardCheck],
+  ["Uploads", "", Upload],
   ["Archive", "/archive", Archive],
 ] as const;
 
@@ -33,7 +30,7 @@ export function matchQueue(jd?: string, cv?: string, mode?: "history" | "uncerta
   if (cv) params.set("cv", cv);
   if (mode) params.set("mode", mode);
   if (run) params.set("run", run);
-  return workspacePath + "/matches" + (params.size ? "?" + params.toString() : "");
+  return "/dashboard/review" + (params.size ? "?" + params.toString() : "");
 }
 
 function oppositeDocuments(run: MatchRun, count: number) {
@@ -85,11 +82,10 @@ export function useRefreshPhase2() {
   };
 }
 
-export function Workspace({ children }: { children: ReactNode }) {
+export function MatchNotifications() {
   const { t } = useTranslation("dashboard");
   const { business } = useBusiness();
   const summary = usePhase2Summary(true);
-  const pathname = usePathname();
   const router = useRouter();
   const tenant = business?.tenant_id;
 
@@ -119,7 +115,13 @@ export function Workspace({ children }: { children: ReactNode }) {
       });
     }
   }, [router, summary.data, t, tenant]);
+  return null;
+}
 
+export function Workspace({ children }: { children: ReactNode }) {
+  const { business } = useBusiness();
+  const summary = usePhase2Summary();
+  const pathname = usePathname();
   if (business?.role === "viewer" || (
     summary.error instanceof ApiError && (
       summary.error.code === "PHASE2_DISABLED" || summary.error.status === 403
@@ -129,7 +131,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   }
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-6">
-      <nav aria-label="Bulk Match" className="flex flex-wrap items-center gap-1 border-b pb-2">
+      <nav aria-label="Documents" className="flex flex-wrap items-center gap-1 border-b pb-2">
         {links.map(([label, suffix, Icon]) => {
           const href = workspacePath + suffix;
           const selected = suffix
@@ -147,7 +149,7 @@ export function Workspace({ children }: { children: ReactNode }) {
           Review queue <ArrowUpRight size={14} aria-hidden="true" />
         </Link>
       </nav>
-      <div key={tenant}>{children}</div>
+      <div key={business?.tenant_id}>{children}</div>
     </div>
   );
 }

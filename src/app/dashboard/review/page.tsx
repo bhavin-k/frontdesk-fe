@@ -1,4 +1,7 @@
-import { ReviewQueuePage } from "@/features/dashboard/review";
+import { Suspense } from "react";
+import { HiringReview } from "@/features/ats/catalogs";
+import { TableCardSkeleton } from "@/components/loading-skeletons";
+
 export default function Page() {
-  return <ReviewQueuePage />;
+  return <Suspense fallback={<TableCardSkeleton />}><HiringReview /></Suspense>;
 }

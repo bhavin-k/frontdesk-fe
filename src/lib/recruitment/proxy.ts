@@ -44,6 +44,22 @@ const rules = [
   ["GET", `${tenant}/phase2/matches`],
   ["GET", `${tenant}/phase2/matches/${uuid}/${uuid}`],
   ["POST", `${tenant}/phase2/matches/${uuid}/${uuid}/decision`],
+  ["GET", `${tenant}/ats/pipeline`],
+  ["GET", `${tenant}/ats/applications/${uuid}`],
+  ["POST", `${tenant}/ats/applications/${uuid}/actions`],
+  ["POST", `${tenant}/ats/applications/${uuid}/invite`],
+  ["POST", `${tenant}/ats/applications/${uuid}/start-ai`],
+  ["GET", `${tenant}/ats/mailbox`],
+  ["POST", `${tenant}/ats/mailbox/connect`],
+  ["POST", `${tenant}/ats/mailbox/callback`],
+  ["GET", `${tenant}/ats/screenings/${uuid}`],
+  ["GET", `${tenant}/ats/screenings/${uuid}/test-link`],
+  ["GET", `${tenant}/ats/screenings/${uuid}/attempts/${uuid}`],
+  ["GET", `${tenant}/ats/screenings/${uuid}/attempts/${uuid}/audio`],
+  ["GET", `${tenant}/ats/question-sets`],
+  ["POST", `${tenant}/ats/question-sets`],
+  ["POST", `${tenant}/ats/question-sets/import`],
+  ["POST", `${tenant}/ats/question-sets/${uuid}/assign`],
   ["GET", `${tenant}/cv-uploads/${uuid}`],
   ["GET", `${tenant}/cv-uploads/${uuid}/file`],
   ["GET", `${tenant}/mailbox-providers`],
@@ -217,7 +233,11 @@ export async function forwardRecruitmentRequest(
                     ? ["limit", "offset", "status"]
                     : /\/documents\//.test(path)
                       ? ["expected_revision"]
-                      : path.endsWith("/phase2/matches")
+                      : path.endsWith("/ats/pipeline")
+                        ? ["limit", "offset", "opening", "candidate", "step", "q"]
+                        : path.endsWith("/ats/question-sets")
+                          ? ["opening"]
+                          : path.endsWith("/phase2/matches")
                         ? ["limit", "offset", "mode", "sort", "direction", "jd", "cv", "run"]
                         : path.endsWith("/phase2/jds")
                           ? ["limit", "offset", "q", "category", "status", "sort", "direction"]
@@ -236,10 +256,14 @@ export async function forwardRecruitmentRequest(
   }
   target.search = incoming.search;
   const headers = new Headers({ Authorization: `Bearer ${options.token}` });
+  const audio = request.method === "GET" && path.includes("/ats/screenings/") && path.endsWith("/audio");
+  const range = request.headers.get("Range");
+  if (audio && range) headers.set("Range", range);
   const contentType = request.headers.get("content-type");
   const archiveDelete = request.method === "DELETE" && /\/phase2\/archive\/(?:cv|jd)\//.test(path);
   const upload = request.method === "POST" && (
     path.endsWith("/cv-uploads") ||
+    path.endsWith("/ats/question-sets/import") ||
     /\/phase2\/batches\/[^/]+\/files\/[^/]+$/.test(path)
   );
   const imapVerification =
@@ -285,7 +309,7 @@ export async function forwardRecruitmentRequest(
               ? 51 * 1024 * 1024
               : upload
                 ? 10 * 1024 * 1024 + 65536
-                : path.includes("/openings")
+                : path.includes("/openings") || path.endsWith("/phase2/batches")
                   ? 512 * 1024
                   : 65536,
           );
@@ -296,7 +320,7 @@ export async function forwardRecruitmentRequest(
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(
-        path.includes("/authoring/")
+        path.includes("/authoring/") || path.endsWith("/ats/question-sets/import")
           ? 180000
           : upload ||
               jobFiles ||
@@ -312,6 +336,17 @@ export async function forwardRecruitmentRequest(
         status: 204,
         headers: { "Cache-Control": "no-store" },
       });
+    if (audio && [200, 206, 416].includes(upstream.status)) {
+      const mediaHeaders = new Headers({
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      for (const key of ["Accept-Ranges", "Content-Range", "Content-Length", "Content-Type"]) {
+        const value = upstream.headers.get(key);
+        if (value) mediaHeaders.set(key, value);
+      }
+      return new Response(upstream.body, { status: upstream.status, headers: mediaHeaders });
+    }
     if (!upstream.headers.get("content-type")?.includes("application/json")) {
       const mime = upstream.headers.get("content-type")?.split(";")[0];
       const extensions: Record<string, string> = {

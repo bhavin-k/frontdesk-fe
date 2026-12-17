@@ -10,11 +10,9 @@ import {
   Users,
   ClipboardCheck,
   CalendarDays,
-  Phone,
   SlidersHorizontal,
   Blocks,
   Settings,
-  Mail,
   Files,
 } from "lucide-react";
 import { DashboardToolbar, ReviewCount } from "./dashboard-toolbar";
@@ -38,7 +36,7 @@ import { WorkspaceSwitcher } from "./layout/workspace-switcher";
 import { SiteHeader } from "./site-header";
 import { NavUser } from "./nav-user";
 import { BusinessBoundary, useBusiness } from "@/features/dashboard/business-context";
-import { workspacePath } from "@/features/bulk-intake/workspace";
+import { MatchNotifications, workspacePath } from "@/features/bulk-intake/workspace";
 import { Alert, AlertDescription } from "./ui/alert";
 
 const groups = [
@@ -48,12 +46,9 @@ const groups = [
       ["overview", "/dashboard", Home],
       ["openings", "/dashboard/openings", BriefcaseBusiness],
       ["candidates", "/dashboard/candidates", Users],
-      ["review", "/dashboard/review", ClipboardCheck],
-      ["bulkMatch", workspacePath, Files],
       ["pipeline", "/dashboard/pipeline", Blocks],
-      ["pools", "/dashboard/talent-pools", Users],
-      ["analytics", "/dashboard/analytics", Blocks],
-      ["email", "/dashboard/email", Mail],
+      ["review", "/dashboard/review", ClipboardCheck],
+      ["uploads", workspacePath, Files],
     ],
   },
   {
@@ -61,7 +56,6 @@ const groups = [
     items: [
       ["interviews", "/dashboard/interviews", CalendarDays],
       ["questions", "/dashboard/question-studio", ClipboardCheck],
-      ["calls", "/dashboard/screening-calls", Phone],
       ["interviewer", "/dashboard/interviewer-settings", SlidersHorizontal],
     ],
   },
@@ -111,7 +105,7 @@ function Navigation({
           <SidebarGroup key={group.name} className="px-3 group-data-[collapsible=icon]:px-0">
             <SidebarGroupLabel>{t(`nav.${group.name}`)}</SidebarGroupLabel>
             <SidebarMenu>
-              {group.items.filter(([key]) => key !== "bulkMatch" || canBulkMatch).map(([key, path, Icon]) => (
+              {group.items.filter(([key]) => key !== "uploads" || canBulkMatch).map(([key, path, Icon]) => (
                 <SidebarMenuItem key={key}>
                   <SidebarMenuButton
                     render={<Link href={path} />}
@@ -122,14 +116,14 @@ function Navigation({
                           ? pathname.startsWith("/dashboard/settings")
                           : pathname.startsWith(path)
                     }
-                    aria-label={t(`nav.${key}`)}
-                    tooltip={t(`nav.${key}`)}
+                    aria-label={key === "uploads" ? "Uploads" : t(`nav.${key}`)}
+                    tooltip={key === "uploads" ? "Uploads" : t(`nav.${key}`)}
                     onClick={() => {
                       if (isMobile) setOpenMobile(false);
                     }}
                   >
                     <Icon aria-hidden="true" />
-                    <span className="group-data-[collapsible=icon]:hidden">{t(`nav.${key}`)}</span>
+                    <span className="group-data-[collapsible=icon]:hidden">{key === "uploads" ? "Uploads" : t(`nav.${key}`)}</span>
                     {key === "review" && <ReviewCount badge />}
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -219,7 +213,7 @@ export function DashboardShell({
             {pathname === "/dashboard/settings/account" ? (
               children
             ) : (
-              <BusinessBoundary>{children}</BusinessBoundary>
+              <BusinessBoundary><MatchNotifications />{children}</BusinessBoundary>
             )}
           </div>
         </SidebarInset>

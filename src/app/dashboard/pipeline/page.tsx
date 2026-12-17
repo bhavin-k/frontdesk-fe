@@ -1,4 +1,7 @@
-import { HiringPipeline } from "@/features/workspace/pipeline";
+import { Suspense } from "react";
+import { Pipeline } from "@/features/ats/pipeline";
+import { TableCardSkeleton } from "@/components/loading-skeletons";
+
 export default function Page() {
-  return <HiringPipeline />;
+  return <Suspense fallback={<TableCardSkeleton />}><Pipeline /></Suspense>;
 }

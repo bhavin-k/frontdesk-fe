@@ -71,8 +71,8 @@ export function CatalogPage({ kind, archived = false }: { kind: IntakeKind; arch
           <Link href={workspacePath + "/archive?kind=jd"} aria-current={jobs ? "page" : undefined}
             className={buttonVariants({ variant: jobs ? "default" : "outline" })}>JDs</Link>
         </nav>}
-      /> : <PageIntro title={jobs ? "Job descriptions" : "Candidate CVs"}
-        description={jobs ? "Review drafts and find published roles by category." : "Find uploaded CVs, confirm candidate details, and open shortlist records."}
+      /> : <PageIntro title={jobs ? "Openings" : "Candidates"}
+        description={jobs ? "Find openings by category and view their job descriptions." : "Find candidates, open their CVs, and see which openings they match."}
         actions={<Link href={workspacePath + "?kind=" + kind} className={buttonVariants()}>
           {jobs ? "Upload JDs" : "Upload CVs"}
         </Link>} />}
@@ -111,8 +111,11 @@ export function CatalogPage({ kind, archived = false }: { kind: IntakeKind; arch
               </thead>
               <tbody className="divide-y">
                 {data.data.items.map((item) => {
-                  const path = item.revision_id ? (jobs ? "/jds/" + item.id : "/cvs/" + item.revision_id)
-                    : "/files/" + item.id;
+                  const path = !archived && item.revision_id ? (jobs
+                    ? "/dashboard/openings/" + item.id + "?view=uploaded"
+                    : "/dashboard/candidates/" + item.revision_id + "?view=uploaded")
+                    : workspacePath + (item.revision_id ? (jobs ? "/jds/" + item.id : "/cvs/" + item.revision_id)
+                      : "/files/" + item.id);
                   const run = !jobs && item.revision_id ? runs.get(item.revision_id) : undefined;
                   const matchStatus = run && (matchRunResult(run) ??
                     (run.status === "complete" ? "Matching complete" : run.status === "failed" ? "Matching failed" :
@@ -120,7 +123,7 @@ export function CatalogPage({ kind, archived = false }: { kind: IntakeKind; arch
                   return <tr className="hover:bg-muted/30" key={item.id}>
                     <td className="min-w-48 px-4 py-3">
                       <Link className="inline-flex items-center gap-1.5 font-medium hover:underline"
-                        href={withReturn(workspacePath + path, controls.here)}>
+                        href={withReturn(path, controls.here)}>
                         {item.name} <ArrowUpRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                       </Link>
                       {!jobs && item.filename !== item.name && <p className="text-xs text-muted-foreground">{item.title || item.filename}</p>}

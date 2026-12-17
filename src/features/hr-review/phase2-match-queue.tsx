@@ -58,7 +58,7 @@ export function percent(score: string | number) {
   return Number(score).toFixed(2) + "%";
 }
 
-const modes = [["pending", "HR review"], ["uncertain", "Evidence review"], ["history", "Score history"]] as const;
+const modes = [["pending", "CV matches"], ["uncertain", "Evidence to verify"], ["history", "History"]] as const;
 
 export function Phase2MatchQueue() {
   const { business } = useBusiness();
@@ -83,7 +83,7 @@ export function Phase2MatchQueue() {
   </section>;
 }
 
-export function MatchQueuePage() {
+export function MatchQueuePage({ unified = false }: { unified?: boolean }) {
   const { t } = useTranslation("dashboard");
   const controls = useListControls();
   const summary = usePhase2Summary();
@@ -127,6 +127,8 @@ export function MatchQueuePage() {
             aria-pressed={mode === value} onClick={() => controls.change({ mode: value === defaultMode ? "" : value })}>
             {label}{value === "pending" && !jd && !cv && summary.data && <span>{summary.data.ready_for_hr}</span>}
           </Button>)}
+          {unified && <Button size="sm" variant="outline" render={<Link href="/dashboard/review?view=screenings" />}>Screening results</Button>}
+          {unified && <Button size="sm" variant="ghost" render={<Link href="/dashboard/review?view=existing" />}>Earlier reviews</Button>}
         </div>
         <SelectFilter label="Sort by" value={controls.params.get("order") ?? "score:desc"}
           onChange={(order) => controls.change({ order })}>

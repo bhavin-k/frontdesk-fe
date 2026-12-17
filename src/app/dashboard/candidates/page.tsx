@@ -5,6 +5,7 @@ import { TableCardSkeleton } from "@/components/loading-skeletons";
 import { candidatePagePath, recruitmentQueryKey, tenantPath } from "@/features/recruitment/api";
 import { getDashboardBootstrap } from "@/lib/recruitment-api";
 import { BootstrapError } from "@/features/dashboard/bootstrap-error";
+import { CandidateCatalog } from "@/features/ats/catalogs";
 
 async function InitialCandidates() {
   const bootstrap = await getDashboardBootstrap();
@@ -27,7 +28,7 @@ async function InitialCandidates() {
 export default function Page() {
   return (
     <Suspense fallback={<TableCardSkeleton />}>
-      <InitialCandidates />
+      <CandidateCatalog><InitialCandidates /></CandidateCatalog>
     </Suspense>
   );
 }
