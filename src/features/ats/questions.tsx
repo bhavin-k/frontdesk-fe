@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useBusiness } from "@/features/dashboard/business-context";
 import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
 import { api } from "@/features/recruitment/api";
+import { ScreeningInformation } from "./screening-information";
 
 type Question = {
   prompt_text: string;
@@ -21,6 +22,7 @@ type Question = {
 };
 type QuestionSets = {
   assigned: string | null;
+  information_fields?: string[];
   items: { id: string; name: string; question_count: number }[];
 };
 const endpoint = "/ats/question-sets";
@@ -33,6 +35,9 @@ const blankQuestion = (): Question => ({
 export function ScreeningQuestions() {
   const { t } = useTranslation("recruitment");
   const opening = useSearchParams().get("opening");
+  const router = useRouter();
+  const openings = useResource<{ openings: { id: string; title: string }[] }>("/ats/pipeline?limit=1");
+  const [duration, setDuration] = useState(10);
   const { base, business } = useBusiness();
   const sets = useResource<QuestionSets>(endpoint + (opening ? "?opening=" + encodeURIComponent(opening) : ""));
   const [mode, setMode] = useState<"manual" | "paste" | "import">("manual");
@@ -69,8 +74,20 @@ export function ScreeningQuestions() {
   }
 
   return <section className="space-y-5">
-    <PageIntro title="Screening questions" description="Build the question set used for AI screening."
+    <PageIntro title="Question bank" description="Prepare and publish the questions for a job opening."
       actions={opening && <Button variant="outline" render={<Link href={"/dashboard/openings/" + opening + "?view=uploaded"} />}>Back to opening</Button>} />
+    <label className="block max-w-md space-y-2 text-sm font-medium">Job opening
+      <select className={selectStyle + " block w-full"} value={opening ?? ""} disabled={working}
+        onChange={(event) => router.replace("/dashboard/question-studio" +
+          (event.target.value ? "?opening=" + encodeURIComponent(event.target.value) : ""))}>
+        <option value="">Select an opening</option>
+        {opening && !openings.data?.openings.some((item) => item.id === opening) &&
+          <option value={opening}>Selected opening</option>}
+        {openings.data?.openings.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+      </select>
+    </label>
+    {opening && base && canWrite && sets.data && <ScreeningInformation key={opening} base={base}
+      opening={opening} selected={sets.data.information_fields ?? []} refresh={() => sets.refetch()} />}
     <section className="space-y-3 rounded-xl border bg-card p-5">
       <h2 className="font-semibold">Published question sets</h2>
       {sets.isPending && <p role="status" className="text-sm text-muted-foreground">Loading question sets…</p>}
@@ -88,17 +105,17 @@ export function ScreeningQuestions() {
           })}>Use for this opening</Button>}
       </li>)}</ul> : sets.data && <p className="text-sm text-muted-foreground">Publish a set to use it in screening.</p>}
     </section>
-    {canWrite && <section className="space-y-4 rounded-xl border bg-card p-5">
+    {canWrite && opening && <section className="space-y-4 rounded-xl border bg-card p-5">
       <h2 className="font-semibold">Create a question set</h2>
       <div className="flex flex-wrap gap-2" aria-label="How to add questions">
-        {([["manual", "Add manually"], ["paste", "Paste text"], ["import", "Import TXT or PDF"]] as const).map(([key, label]) =>
+        {([["manual", "Add manually"], ["paste", "Paste text"], ["import", "Import Markdown, TXT, or PDF"]] as const).map(([key, label]) =>
           <Button size="sm" variant={mode === key ? "default" : "outline"} key={key} aria-pressed={mode === key}
             disabled={working} onClick={() => setMode(key)}>{label}</Button>)}
       </div>
       {mode === "paste" && <label htmlFor="question-source" className="block text-sm font-medium">Questions and scoring notes
         <Textarea id="question-source" className="mt-2" value={text} rows={5} maxLength={40000} onChange={(event) => setText(event.target.value)} />
       </label>}
-      {mode === "import" && <Input type="file" accept=".txt,.pdf" aria-label="Question source file"
+      {mode === "import" && <Input type="file" accept=".md,.txt,.pdf" aria-label="Question source file"
         onChange={(event) => setFile(event.target.files?.[0])} />}
       {mode !== "manual" && <Button variant="outline" loading={working}
         disabled={mode === "paste" ? !text.trim() : !file} onClick={() => void execute(async () => {
@@ -117,7 +134,7 @@ export function ScreeningQuestions() {
         event.preventDefault();
         if (!valid) return;
         void execute(async () => {
-          await api(base + endpoint, { method: "POST", body: JSON.stringify({ name, opening_id: opening, questions }) });
+          await api(base + endpoint, { method: "POST", body: JSON.stringify({ name, opening_id: opening, questions, duration_minutes: duration }) });
           setName("");
           setQuestions([]);
           await sets.refetch();
@@ -126,6 +143,10 @@ export function ScreeningQuestions() {
       }}>
         <label htmlFor="question-set-name" className="block text-sm font-medium">Set name
           <Input id="question-set-name" className="mt-2" value={name} required maxLength={150} onChange={(event) => setName(event.target.value)} />
+        </label>
+        <label htmlFor="screening-duration" className="block max-w-xs space-y-2 text-sm font-medium">Total screening time (minutes)
+          <Input id="screening-duration" type="number" required min={5} max={30} value={duration}
+            onChange={(event) => setDuration(event.target.valueAsNumber)} />
         </label>
         {questions.map((question, index) => <fieldset key={index} className="space-y-3 rounded-lg border bg-background p-3">
           <legend className="px-2 text-sm font-medium">Question {index + 1}</legend>

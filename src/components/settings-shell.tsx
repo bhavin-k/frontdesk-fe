@@ -21,6 +21,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
               "business",
               "team",
               "retention",
+              "integrations",
               "dictionaries",
               "account",
               "appearance",
@@ -36,7 +37,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
                   "bg-card font-semibold text-foreground ring-1 ring-border",
               )}
             >
-              {t(`settings.${key}`)}
+              {key === "integrations" ? "Integrations" : t(`settings.${key}`)}
             </Link>
           ))}
         </nav>

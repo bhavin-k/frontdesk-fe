@@ -9,7 +9,7 @@ import { ErrorNotice } from "@/features/dashboard/ui";
 import { api, ApiError } from "@/features/recruitment/api";
 
 type Decision = "accept" | "reject";
-type DecisionResponse = { after_data: { cv: string; decision: Decision } };
+type DecisionResponse = { after_data: { cv: string; decision: Decision; question_bank_opening?: string | null } };
 type Props = { path: string; title: string; refresh: () => Promise<unknown>; manualReview?: boolean };
 
 export function DecisionForm({ path, title, refresh, manualReview = false }: Props) {
@@ -35,6 +35,11 @@ export function DecisionForm({ path, title, refresh, manualReview = false }: Pro
         const target = workspacePath + "/cvs/" + result.after_data.cv;
         toast.success(manualReview ? t("phase2.candidateShortlisted") : "Candidate accepted", {
           description: title, action: { label: "Open accepted CV", onClick: () => router.push(target) },
+        });
+        const opening = result.after_data.question_bank_opening;
+        if (opening) toast.info("Publish screening questions before booking", {
+          id: "question-bank-" + opening,
+          action: { label: "Set up questions", onClick: () => router.push("/dashboard/question-studio?opening=" + opening) },
         });
       } else {
         toast.success("Match rejected", { description: title });

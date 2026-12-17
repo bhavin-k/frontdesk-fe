@@ -7,15 +7,11 @@ import { useTranslation } from "react-i18next";
 import {
   Home,
   BriefcaseBusiness,
-  Users,
-  ClipboardCheck,
-  CalendarDays,
-  SlidersHorizontal,
   Blocks,
   Settings,
   Files,
 } from "lucide-react";
-import { DashboardToolbar, ReviewCount } from "./dashboard-toolbar";
+import { DashboardToolbar } from "./dashboard-toolbar";
 import { FrontdeskMark } from "./frontdesk-mark";
 import {
   Sidebar,
@@ -45,25 +41,13 @@ const groups = [
     items: [
       ["overview", "/dashboard", Home],
       ["openings", "/dashboard/openings", BriefcaseBusiness],
-      ["candidates", "/dashboard/candidates", Users],
-      ["pipeline", "/dashboard/pipeline", Blocks],
-      ["review", "/dashboard/review", ClipboardCheck],
       ["uploads", workspacePath, Files],
-    ],
-  },
-  {
-    name: "screening",
-    items: [
-      ["interviews", "/dashboard/interviews", CalendarDays],
-      ["questions", "/dashboard/question-studio", ClipboardCheck],
-      ["interviewer", "/dashboard/interviewer-settings", SlidersHorizontal],
+      ["pipeline", "/dashboard/pipeline", Blocks],
     ],
   },
   {
     name: "workspace",
     items: [
-      ["integrations", "/dashboard/integrations", Blocks],
-      ["alerts", "/dashboard/alerts", ClipboardCheck],
       ["settings", "/dashboard/settings/business", Settings],
     ],
   },
@@ -116,15 +100,14 @@ function Navigation({
                           ? pathname.startsWith("/dashboard/settings")
                           : pathname.startsWith(path)
                     }
-                    aria-label={key === "uploads" ? "Uploads" : t(`nav.${key}`)}
-                    tooltip={key === "uploads" ? "Uploads" : t(`nav.${key}`)}
+                    aria-label={key === "uploads" ? "Bulk Match" : t(`nav.${key}`)}
+                    tooltip={key === "uploads" ? "Bulk Match" : t(`nav.${key}`)}
                     onClick={() => {
                       if (isMobile) setOpenMobile(false);
                     }}
                   >
                     <Icon aria-hidden="true" />
-                    <span className="group-data-[collapsible=icon]:hidden">{key === "uploads" ? "Uploads" : t(`nav.${key}`)}</span>
-                    {key === "review" && <ReviewCount badge />}
+                    <span className="group-data-[collapsible=icon]:hidden">{key === "uploads" ? "Bulk Match" : t(`nav.${key}`)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

@@ -7,12 +7,9 @@ services:
     environment:
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3100}
       FRONTDESK_LOCAL_DOCKER: "true"
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Use the frontend .env.docker file}
-      RECRUITMENT_AUTH_DATABASE_URL: ${RECRUITMENT_AUTH_DATABASE_URL:?Use the frontend .env.docker file}
       RECRUITMENT_API_BASE_URL: http://frontdesk-api:8000
+      FRONTDESK_GOOGLE_SIGN_IN: ${FRONTDESK_GOOGLE_SIGN_IN:-false}
       RECRUITMENT_PROVIDER_MODE: ${FRONTDESK_PROVIDER_MODE:-real}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     ports:
       - "127.0.0.1:${FRONTDESK_WEB_PORT:-3100}:3100"
     networks:

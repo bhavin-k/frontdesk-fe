@@ -94,6 +94,8 @@ export type CVDetails = {
   page_count: number;
   phone_e164: string | null;
   contact_needed?: boolean;
+  candidate_notes?: string | null;
+  candidate_note_answers?: Record<string, string> | null;
   experience?: DocumentedExperience | null;
   accepted: { opening_id: string; job_revision_id: string; title: string }[];
   match_run: MatchRun | null;
@@ -107,6 +109,8 @@ export type JobDetails = {
   archived?: boolean;
   publication_job: { status: string; last_error_code: string | null } | null;
   additional_details?: string;
+  opening_form?: { description: string; has_attachment: boolean } | null;
+  conflicts?: string[];
   facts: DocumentFacts;
   pages: { number: number; text: string }[];
   file_id: string | null;

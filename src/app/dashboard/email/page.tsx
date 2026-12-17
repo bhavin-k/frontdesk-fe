@@ -1,4 +1,3 @@
-import { CompanyEmailWorkspace } from "@/features/workspace/company-email";
-export default function Page() {
-  return <CompanyEmailWorkspace />;
-}
+import { redirect } from "next/navigation";
+
+export default function Page() { redirect("/dashboard/integrations"); }

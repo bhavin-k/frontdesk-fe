@@ -1,221 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { Bell, ChevronRight, Search } from "lucide-react";
-import { useResource } from "@/features/dashboard/ui";
-import { useReviewSummary } from "@/features/dashboard/review-summary";
-import type {
-  Opening,
-  Upload,
-  Application,
-} from "@/features/recruitment/types";
+import { ChevronRight, Search } from "lucide-react";
+import { usePhase2Summary, workspacePath } from "@/features/bulk-intake/workspace";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { SidebarTrigger } from "./ui/sidebar";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "./ui/dialog";
 
-export function ReviewCount({ badge = false }: { badge?: boolean }) {
+export function DashboardToolbar({ current, group }: { current: string; group: string }) {
   const { t } = useTranslation("dashboard");
-  const summary = useReviewSummary();
-  const count = summary.data?.total;
-  if (badge)
-    return count ? (
-      <span className="ml-auto rounded-full bg-warning-soft px-1.5 py-0.5 text-xs font-semibold text-warning group-data-[collapsible=icon]:hidden">
-        {count}
-      </span>
-    ) : null;
-  return (
-    <>
-      {count === undefined ? t("nav.review") : t("design.toReview", { count })}
-    </>
-  );
-}
-
-export function DashboardToolbar({
-  current,
-  group,
-}: {
-  current: string;
-  group: string;
-}) {
-  const { t } = useTranslation("dashboard");
-  const pathname = usePathname();
-  const openingId = /^\/dashboard\/openings\/([^/]+)$/.exec(pathname)?.[1];
-  const reviewId = /^\/dashboard\/review\/([^/]+)$/.exec(pathname)?.[1];
-  const detail = useResource<Opening>(`/openings/${openingId}`, {
-    enabled: !!openingId && openingId !== "new",
-  });
-  const upload = useResource<Upload>(`/cv-uploads/${reviewId}`, {
-    enabled: !!reviewId,
-  });
-  const application = useResource<Application>(
-    `/applications/${upload.data?.application_id}`,
-    { enabled: !!reviewId && !!upload.data?.application_id },
-  );
-  const detailTitle =
-    openingId && openingId !== "new"
-      ? detail.data?.title
-      : reviewId
-        ? application.data?.profile.name
-        : undefined;
-
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const shortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setOpen(true);
-      }
-    };
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, []);
-  return (
-    <>
-      <header className="sticky top-0 z-40 hidden h-[72px] shrink-0 items-center justify-between gap-3 border-b bg-background px-4 md:flex lg:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <SidebarTrigger className="shrink-0" size="icon-sm" type="button" variant="outline" />
-          <nav
-            aria-label={t("design.breadcrumb")}
-            className="flex min-w-0 items-center gap-3 text-sm"
-          >
-            <span className="text-muted-foreground">
-              {t(`nav.${detailTitle ? current : group}`)}
-            </span>
-            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate font-semibold">
-              {detailTitle ?? (current === "uploads" ? "Uploads" : t(`nav.${current}`))}
-            </span>
-            {pathname.startsWith("/dashboard/settings/") && (
-              <>
-                <ChevronRight className="size-3.5 text-muted-foreground" />
-                <span className="font-semibold">
-                  {t(`settings.${pathname.split("/").at(-1)}`)}
-                </span>
-              </>
-            )}
-          </nav>
-        </div>
-        <div className="flex shrink-0 items-center gap-4">
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label={t("design.search")}
-            className="flex h-10 w-10 items-center gap-2 rounded-[10px] border bg-card px-3 text-sm text-muted-foreground lg:w-48 xl:w-80"
-          >
-            <Search className="size-4 shrink-0" />
-            <span className="hidden truncate lg:inline">
-              {t("design.search")}
-            </span>
-            <kbd className="ml-auto hidden shrink-0 rounded border px-1 text-xs xl:block">
-              Ctrl K
-            </kbd>
-          </button>
-          <Button
-            nativeButton={false}
-            render={<Link href="/dashboard/review" />}
-          >
-            <span className="size-2 rounded-full bg-primary-foreground" />
-            <ReviewCount />
-          </Button>
-          <Button
-            nativeButton={false}
-            variant="outline"
-            size="icon"
-            aria-label={t("design.notifications")}
-            render={<Link href="/dashboard/alerts" />}
-          >
-            <Bell />
-          </Button>
-        </div>
-      </header>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="frontdesk-dashboard">
-          <DialogHeader>
-            <DialogTitle>{t("design.search")}</DialogTitle>
-            <DialogDescription>{t("design.searchHelp")}</DialogDescription>
-          </DialogHeader>
-          <Input
-            ref={input}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t("design.search")}
-            aria-label={t("design.search")}
-          />
-          {open && (
-            <SearchResults search={search} onSelect={() => setOpen(false)} />
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-function SearchResults({
-  search,
-  onSelect,
-}: {
-  search: string;
-  onSelect: () => void;
-}) {
-  const { t } = useTranslation("dashboard");
-  const [term, setTerm] = useState(search.trim().slice(0, 200));
-  useEffect(() => {
-    const timer = setTimeout(() => setTerm(search.trim().slice(0, 200)), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
-  const query = useResource<{
-    items: { id: string; name: string; description: string; href: string }[];
-  }>(`/search?q=${encodeURIComponent(term)}`);
-  const results = query.data?.items ?? [];
-  return (
-    <div className="max-h-80 overflow-y-auto">
-      {query.isPending && (
-        <p className="p-3 text-sm text-muted-foreground">
-          {t("table.loading")}
-        </p>
-      )}
-      {query.error && (
-        <p role="alert" className="p-3 text-sm text-destructive">
-          {query.error.message}
-        </p>
-      )}
-      {results.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          onClick={onSelect}
-          className="flex flex-col gap-1 rounded-xl p-3 hover:bg-muted"
-        >
-          <span className="text-sm font-medium">{item.name}</span>
-          <span className="text-xs text-muted-foreground">
-            {item.description}
-          </span>
-        </Link>
-      ))}
-      {!results.length && !query.isPending && (
-        <p className="p-3 text-sm text-muted-foreground">
-          {t("design.noResults")}
-        </p>
-      )}
-      <Link
-        href="/dashboard/candidates"
-        onClick={onSelect}
-        className="block p-3 text-sm font-medium underline"
-      >
-        {t("design.allCandidates")}
-      </Link>
+  const router = useRouter();
+  const summary = usePhase2Summary();
+  return <header className="sticky top-0 z-40 hidden h-[72px] shrink-0 items-center justify-between gap-4 border-b bg-background px-4 md:flex lg:px-8">
+    <div className="flex min-w-0 items-center gap-3">
+      <SidebarTrigger className="shrink-0" size="icon-sm" type="button" variant="outline" />
+      <nav aria-label={t("design.breadcrumb")} className="flex min-w-0 items-center gap-3 text-sm">
+        <span className="text-muted-foreground">{t(`nav.${group}`)}</span>
+        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="truncate font-semibold">{current === "uploads" ? "Bulk Match" : t(`nav.${current}`)}</span>
+      </nav>
     </div>
-  );
+    <div className="flex items-center gap-3">
+      <form className="hidden items-center gap-2 lg:flex" onSubmit={(event) => {
+        event.preventDefault();
+        const search = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+        if (search) router.push("/dashboard/pipeline?q=" + encodeURIComponent(search));
+      }}>
+        <Input name="q" aria-label="Search applicants or openings" placeholder="Search applicants" maxLength={150} />
+        <Button type="submit" variant="outline" size="icon" aria-label="Search"><Search size={16} /></Button>
+      </form>
+      {summary.data && <Button variant="outline" render={<Link href={workspacePath + "/matches"} />}>
+        {t("design.toReview", { count: summary.data.ready_for_hr })}
+      </Button>}
+    </div>
+  </header>;
 }

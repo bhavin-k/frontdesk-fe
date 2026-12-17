@@ -59,7 +59,7 @@ function IntakeMetrics() {
         <p className="text-sm text-muted-foreground">{label}</p>
         <div className="flex h-7 items-center">
           {summary.isPending ? <Skeleton role="status" aria-label="Loading count" className="h-5 w-8 motion-reduce:animate-none" />
-            : <p className="text-xl font-semibold tabular-nums">{count ?? "—"}</p>}
+            : <p className="text-xl font-semibold tabular-nums">{count ?? "â€”"}</p>}
         </div>
       </div>
       <ArrowUpRight size={15} className="text-muted-foreground group-hover:text-primary" aria-hidden="true" />
@@ -148,7 +148,7 @@ function IntakeForm({ kind, opening }: { kind: IntakeKind; opening: string | nul
         }}>
         <UploadCloud className="mx-auto mb-3 text-primary" size={28} aria-hidden="true" />
         <p className="font-semibold">Drop {kind === "cv" ? "CVs" : "JDs"} here or choose files</p>
-        <p id="upload-limit" className="mt-1 text-sm text-muted-foreground">PDF or DOCX · up to 30 files · 10 MB each</p>
+        <p id="upload-limit" className="mt-1 text-sm text-muted-foreground">PDF or DOCX Â· up to 30 files Â· 10 MB each</p>
         <label className="mt-4 inline-flex cursor-pointer rounded-md border bg-background px-3 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-primary">
           Choose files
           <input className="sr-only" type="file" multiple={!opening} accept=".pdf,.docx" aria-describedby="upload-limit"
@@ -164,8 +164,8 @@ function IntakeForm({ kind, opening }: { kind: IntakeKind; opening: string | nul
             <FileText size={15} className="shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="break-all">{file.name}</span>
           </div>
-          {kind === "jd" && <label htmlFor={`jd-notes-${index}`} className="block text-sm font-medium">Additional details (optional)
-            <Textarea id={`jd-notes-${index}`} className="mt-1" rows={2} maxLength={4000} disabled={busy || Boolean(batchId)}
+          {<label htmlFor={`document-notes-${index}`} className="block text-sm font-medium">{kind === "cv" ? "Candidate notes (optional)" : "Additional job details (optional)"}
+            <Textarea id={`document-notes-${index}`} className="mt-1" rows={2} maxLength={4000} disabled={busy || Boolean(batchId)}
               placeholder="Add hiring context for this job description"
               value={notes[index] ?? ""} onChange={(event) => {
                 const value = event.target.value;
@@ -178,13 +178,13 @@ function IntakeForm({ kind, opening }: { kind: IntakeKind; opening: string | nul
       <div className="flex flex-wrap gap-2">
         <Button className="min-w-40" disabled={!base || !files.length} loading={busy} loadingLabel="Uploading documents"
           onClick={() => void submit()}>
-          {batchId ? "Retry missing uploads" : files.length ? `Start batch · ${files.length} files` : "Start batch"}
+          {batchId ? "Retry missing uploads" : files.length ? `Start batch Â· ${files.length} files` : "Start batch"}
         </Button>
         {batchId && !busy && <Button variant="outline" render={<Link href={workspacePath + "/" + batchId} />}>View batch</Button>}
       </div>
     </div>
     {busy && <ProgressCard active done={progress} total={files.length} title="Uploading documents"
-      hint={`${progress} of ${files.length} attempted · ${stored} received`} />}
+      hint={`${progress} of ${files.length} attempted Â· ${stored} received`} />}
   </div>;
 }
 

@@ -4,7 +4,7 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export async function GET(request: Request) {
   const base = new URL(process.env.APP_BASE_URL ?? "http://localhost:3100");
-  const destination = new URL("/dashboard/integrations", base);
+  const destination = new URL("/dashboard/settings/integrations", base);
   const { searchParams } = new URL(request.url);
   const tenant = searchParams.get("tenant");
   const state = searchParams.get("gmail_state");

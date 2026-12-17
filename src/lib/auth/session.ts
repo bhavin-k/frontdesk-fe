@@ -1,21 +1,18 @@
 import "server-only";
-import { headers } from "next/headers";
+import { cookies } from "next/headers";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { getAuth } from "./server";
-import { isAuthConnectionError } from "./connection-errors";
+import { ACCESS_COOKIE, backendAuth } from "./server";
+
+export type User = { id: string; name: string; email: string; emailVerified: boolean; googleLinked: boolean };
 
 export const getSession = cache(async () => {
-  const requestHeaders = await headers();
-  // The database still validates every presented session, including forged cookies.
-  if (!requestHeaders.get("cookie")?.includes("recruitment-bt.session_token=")) return null;
-  try {
-    return await (await getAuth()).api.getSession({ headers: requestHeaders });
-  } catch (error) {
-    if (!isAuthConnectionError(error)) throw error;
-    // pg discards failed connections. A fresh read also checks session revocation.
-    return (await getAuth()).api.getSession({ headers: requestHeaders });
-  }
+  const token = (await cookies()).get(ACCESS_COOKIE)?.value;
+  if (!token) return null;
+  const response = await backendAuth("sessions/current", "GET", undefined, token);
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error("Authentication is temporarily unavailable.");
+  return { user: await response.json() as User, session: { token } };
 });
 
 export async function requireSession() {
