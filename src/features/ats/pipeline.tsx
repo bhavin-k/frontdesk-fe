@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, ClipboardCheck, FileUp, PhoneCall } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarClock, CheckCircle2, ClipboardCheck, ClipboardList, FileUp, Mail, MailCheck, PhoneCall, Send, UserCheck, Users, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,6 +13,7 @@ import { EmptyState, ErrorNotice, PageIntro, useResource } from "@/features/dash
 import { api, displayTime } from "@/features/recruitment/api";
 import type { Paged } from "@/features/bulk-intake/types";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
+import { cn } from "@/lib/utils";
 
 export const steps = [
   ["review", "Review CV match"],
@@ -23,6 +24,62 @@ export const steps = [
   ["interview", "Human interview"],
   ["closed", "Closed"],
 ] as const;
+
+const stageStyles = {
+  review: { icon: ClipboardList, tone: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900" },
+  shortlisted: { icon: UserCheck, tone: "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-900" },
+  waiting: { icon: Mail, tone: "bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-200 dark:border-sky-900" },
+  scheduled: { icon: CalendarClock, tone: "bg-violet-50 text-violet-800 border-violet-200 dark:bg-violet-950/40 dark:text-violet-200 dark:border-violet-900" },
+  screening_review: { icon: ClipboardCheck, tone: "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-200 dark:border-orange-900" },
+  interview: { icon: Users, tone: "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:border-teal-900" },
+  closed: { icon: XCircle, tone: "bg-muted text-muted-foreground border-border" },
+};
+
+function StageBadge({ step }: { step: PipelineRow["step"] }) {
+  const { icon: Icon, tone } = stageStyles[step];
+  return <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium", tone)}>
+    <Icon size={13} aria-hidden="true" />{steps.find(([key]) => key === step)?.[1]}
+  </span>;
+}
+
+function HiringStageFlow({ selected, counts, includeClosed, onSelect }: {
+  selected: string;
+  counts?: Record<string, number>;
+  includeClosed: boolean;
+  onSelect?: (stage: PipelineRow["step"]) => void;
+}) {
+  const stages = steps.filter(([key]) => includeClosed || key !== "closed");
+  return <div className="overflow-x-auto overscroll-x-contain px-0.5 py-1">
+    <ol aria-label={onSelect ? "Hiring stage flow" : "Application progress"}
+      className={cn("grid auto-cols-fr grid-flow-col gap-5", includeClosed ? "min-w-[43rem]" : "min-w-[36rem]")}>
+      {stages.map(([key, label], index) => {
+        const { icon: Icon, tone } = stageStyles[key];
+        const active = selected === key;
+        const style = cn("flex h-full w-full min-w-0 flex-col justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-left",
+          onSelect || active ? tone : "bg-muted/25 text-muted-foreground",
+          active && "ring-1 ring-current",
+          onSelect ? "min-h-[4rem] transition hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-ring" : "min-h-[3.25rem]");
+        return <li key={key} className="relative min-w-0">
+          {index > 0 && <span className="pointer-events-none absolute inset-y-0 -left-5 flex w-5 items-center justify-center text-muted-foreground/75" aria-hidden="true">
+            <ArrowRight size={17} strokeWidth={1.8} />
+          </span>}
+          {onSelect ? <button type="button" aria-pressed={active} className={style}
+            title={key === "closed" ? "Applications can close at any stage" : label} onClick={() => onSelect(key)}>
+            <span className="flex items-center justify-between gap-1">
+              <Icon size={15} className="shrink-0" aria-hidden="true" />
+              <span className="text-lg font-semibold leading-none tabular-nums">{counts ? counts[key] ?? 0 : "—"}</span>
+            </span>
+            <span className="text-xs font-semibold leading-tight">{label}</span>
+          </button> : <div aria-current={active ? "step" : undefined} className={style}
+            title={key === "closed" ? "Applications can close at any stage" : label}>
+            {active ? <CheckCircle2 size={15} aria-hidden="true" /> : <Icon size={15} aria-hidden="true" />}
+            <span className="text-xs font-medium leading-tight">{label}</span>
+          </div>}
+        </li>;
+      })}
+    </ol>
+  </div>;
+}
 
 export type PipelineRow = {
   id: string;
@@ -61,7 +118,7 @@ type Application = PipelineRow & {
   information_pending?: string[];
   information_answers?: Record<string, string>;
   events: { id: string; occurred_at: string; reason: string | null;
-    after_data: { action?: string; decision?: string; starts_at?: string } }[];
+    after_data: { action?: string; decision?: string; starts_at?: string; direction?: "inbound" | "outbound"; subject?: string; from?: string; to?: string } }[];
 };
 
 const pipelinePath = "/dashboard/pipeline";
@@ -74,19 +131,21 @@ const eventLabel: Record<string, string> = {
   interview: "Moved to human interview", reject: "Application rejected", log_call: "Human call logged",
   accept: "Shortlisted", rejected: "Match rejected",
   pause: "Automation paused", resume: "Automation resumed", reschedule: "Reschedule requested",
-  reply: "Candidate replied", sent: "Email sent via Gmail", queued: "Email queued",
+  reply: "Candidate replied", sent: "Email sent", queued: "Email queued",
   captured: "Test email captured",
   failed: "Email failed", unknown: "Email delivery needs checking", booked: "Screening booked",
   completed: "Screening completed", cancelled: "Booking cancelled", superseded: "Booking changed",
 };
 
-export function Pipeline({ screeningReview = false }: { screeningReview?: boolean }) {
+export function Pipeline({ screeningReview = false, openingId }: {
+  screeningReview?: boolean; openingId?: string;
+}) {
   const controls = useListControls();
   const { base } = useBusiness();
   const [selection, setSelection] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [sendSummary, setSendSummary] = useState("");
-  const opening = controls.params.get("opening") ?? "";
+  const opening = openingId ?? controls.params.get("opening") ?? "";
   const candidate = controls.params.get("candidate");
   const step = screeningReview ? "screening_review" : controls.params.get("step") ?? "";
   const q = controls.params.get("q") ?? "";
@@ -119,44 +178,46 @@ export function Pipeline({ screeningReview = false }: { screeningReview?: boolea
   }
 
   return <section className="space-y-5">
-    <PageIntro title={screeningReview ? "Screening results" : "Hiring pipeline"}
+    {!openingId && <PageIntro title={screeningReview ? "Screening results" : "Hiring pipeline"}
       description={screeningReview ? "Review completed calls, evidence, and scores." : "See where applicants are and what needs your attention."}
       actions={!screeningReview && <Button variant="outline" render={<Link href={workspacePath} />}>
         <FileUp size={16} /> Upload
-      </Button>} />
-    {!screeningReview && <div className="flex flex-wrap items-center gap-2" aria-label="Hiring steps">
-      {steps.map(([value, label], index) => <div key={value} className="flex items-center gap-2">
-        {index > 0 && value !== "closed" && <ArrowRight size={14} className="text-muted-foreground" aria-hidden="true" />}
-        <Button aria-pressed={step === value} variant={step === value ? "default" : "outline"} size="sm"
-          onClick={() => controls.change({ step: step === value ? "" : value, interview_ready: "" })}>
-          {label} <span className="tabular-nums opacity-75">{result.data?.counts[value] ?? "—"}</span>
-        </Button>
-      </div>)}
-    </div>}
+      </Button>} />}
+    {!screeningReview && <section className="space-y-2.5 rounded-xl border bg-card p-3.5 sm:p-4" aria-label="Hiring stages">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="font-semibold">Hiring stages</h2><p className="text-sm text-muted-foreground">Select a stage to filter applicants.</p></div>
+        <Button size="sm" variant={step ? "outline" : "secondary"} aria-pressed={!step}
+          onClick={() => controls.change({ step: "", interview_ready: "" })}>All applicants {result.data ? Object.values(result.data.counts).reduce((a, b) => a + b, 0) : "—"}</Button>
+      </div>
+      <HiringStageFlow selected={step} counts={result.data?.counts} includeClosed
+        onSelect={value => controls.change({ step: step === value ? "" : value, interview_ready: "" })} />
+    </section>}
     <div className="flex flex-wrap items-center gap-3">
-      <SearchBox value={q} label="Find an applicant or opening" onChange={(value) => controls.change({ q: value })} />
-      <SelectFilter label="Opening" value={opening} onChange={(value) => controls.change({ opening: value })}>
+      <SearchBox value={q} label={openingId ? "Find an applicant" : "Find an applicant or opening"} onChange={(value) => controls.change({ q: value })} />
+      {!openingId && <SelectFilter label="Opening" value={opening} onChange={(value) => controls.change({ opening: value })}>
         <option value="">All openings</option>
         {result.data?.openings.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-      </SelectFilter>
+      </SelectFilter>}
       {(screeningReview || step === "screening_review" || interviewReady) &&
         <Button variant={interviewReady ? "default" : "outline"} aria-pressed={interviewReady}
           onClick={() => controls.change({ interview_ready: interviewReady ? "" : "true" })}>
           Ready for interview
         </Button>}
-      {opening && <Button variant="ghost" render={<Link href={"/dashboard/question-studio?opening=" + opening} />}>Question bank</Button>}
+      {opening && !openingId && <Button variant="ghost" render={<Link href={"/dashboard/question-studio?opening=" + opening} />}>Question bank</Button>}
       {selection.length > 0 && <Button loading={sending} onClick={() => void sendSelected()}>Send {selection.length} selected invites</Button>}
     </div>
     {sendSummary && <p role="status" className="text-sm">{sendSummary}</p>}
     {result.isPending && <TableCardSkeleton />}
     {result.error && <ErrorNotice error={result.error} retry={() => void result.refetch()} />}
     {result.data && (result.data.items.length ? <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="flex items-center justify-between border-b bg-muted/20 px-4 py-3"><h2 className="text-sm font-semibold">Applicants</h2><span className="text-xs text-muted-foreground">{result.data.total} results</span></div>
       <ul className="divide-y">
         {result.data.items.map((row) => {
           const pair = workspacePath + "/matches/" + row.resume_revision_id + "/" + row.job_revision_id;
           const href = screeningReview && row.screening_id ? screeningPath + row.screening_id
             : row.application ? pipelinePath + "/" + row.id : pair;
-          return <li key={row.id + row.job_revision_id} className="flex flex-wrap items-center gap-4 p-4">
+          return <li key={row.id + row.job_revision_id} className="grid items-center gap-3 p-4 hover:bg-muted/20 sm:grid-cols-[auto_minmax(0,1.6fr)_minmax(0,1fr)_auto]">
+            <div className="flex items-center gap-2">
             {!screeningReview && row.step === "shortlisted" && !row.screening_id && (!row.attention || row.attention === "Publish the question bank") &&
               <input type="checkbox" aria-label={"Select " + row.name + " for screening invitation"}
                 disabled={sending || (selection.length >= 100 && !selection.includes(row.id))}
@@ -164,16 +225,23 @@ export function Pipeline({ screeningReview = false }: { screeningReview?: boolea
                   const checked = event.target.checked;
                   setSelection((current) => checked ? [...current, row.id] : current.filter((item) => item !== row.id));
                 }} />}
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-sm font-semibold text-foreground">{row.name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</span>
+            </div>
             <div className="min-w-40 flex-1">
               <Link href={withReturn(href, controls.here)} className="font-semibold hover:underline">{row.name}</Link>
               <p className="text-sm text-muted-foreground">{row.title}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Updated {displayTime(row.updated_at)}</p>
             </div>
-            <div className="text-sm">
-              <p>{steps.find(([key]) => key === row.step)?.[1]}</p>
+            <div className="space-y-1.5 text-sm">
+              <StageBadge step={row.step} />
+              <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                {row.match_score != null && <span>CV match <strong className="text-foreground">{Number(row.match_score).toFixed(0)}%</strong></span>}
+                {row.screening_score != null && <span>Screening <strong className="text-foreground">{Number(row.screening_score).toFixed(0)}%</strong></span>}
+              </div>
               {row.attention && <p className="font-medium text-amber-600 dark:text-amber-400">{row.attention}</p>}
             </div>
             <Button size="sm" variant="outline" render={<Link href={withReturn(href, controls.here)} />}>
-              {screeningReview ? "Review screening" : row.application ? "Open application" : "Review match"}
+              {screeningReview ? "Review screening" : row.application ? "Open application" : "Review match"}<ArrowUpRight size={15} aria-hidden="true" />
             </Button>
           </li>;
         })}
@@ -262,11 +330,7 @@ export function ApplicationPage({ id }: { id: string }) {
         </Button>}
       </div>} />
       <section className="space-y-4 rounded-xl border bg-card p-5">
-        <ol aria-label="Application progress" className="flex flex-wrap gap-2 text-sm">
-          {steps.filter(([key]) => key !== "closed" || row.step === "closed").map(([key, label]) =>
-            <li key={key} aria-current={key === row.step ? "step" : undefined}
-              className={key === row.step ? "rounded-full bg-primary px-3 py-1 font-medium text-primary-foreground" : "rounded-full bg-muted px-3 py-1 text-muted-foreground"}>{label}</li>)}
-        </ol>
+        <HiringStageFlow selected={row.step} includeClosed={row.step === "closed"} />
         {row.interview_score !== null && <section className="grid gap-3 rounded-xl bg-muted/40 p-4 sm:grid-cols-3">
           <div><p className="text-sm text-muted-foreground">Screening</p><strong>{Number(row.screening_score).toFixed(2)}%</strong></div>
           <div><p className="text-sm text-muted-foreground">CV technical depth</p><strong>{Number(row.cv_depth_score).toFixed(2)}%</strong></div>
@@ -349,18 +413,28 @@ export function ApplicationPage({ id }: { id: string }) {
       </section>
       <section className="space-y-3 rounded-xl border bg-card p-5">
         <h2 className="font-semibold">Application timeline</h2>
-        {row.events.length ? <ul className="divide-y">{row.events.map((event) => <li key={event.id} className="py-3">
-          <div className="flex flex-wrap justify-between gap-2 text-sm">
-            <strong>{eventLabel[event.after_data.action ?? event.after_data.decision ?? ""] ?? "Recruiter decision"}</strong>
-            <time className="text-muted-foreground" dateTime={event.occurred_at}>{displayTime(event.occurred_at)}</time>
-          </div>
-          {event.after_data.starts_at && <p className="mt-1 text-sm text-muted-foreground">
-            Screening time <time dateTime={event.after_data.starts_at}>
-              {screeningTime.format(new Date(event.after_data.starts_at))}
-            </time>
-          </p>}
-          {event.reason && <p className="mt-1 whitespace-pre-wrap text-sm">{event.reason}</p>}
-        </li>)}</ul> : <p className="text-sm text-muted-foreground">Recruiter decisions and call notes will appear here.</p>}
+        {row.events.length ? <ol className="space-y-4 border-l border-border pl-4 sm:pl-6">{row.events.map((event) => {
+          const mail = event.after_data.direction;
+          const incoming = mail === "inbound";
+          const tone = incoming ? "bg-sky-50 border-sky-200 dark:bg-sky-950/30 dark:border-sky-900" : mail === "outbound"
+            ? "bg-emerald-50 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900" : "bg-muted/35";
+          const Icon = incoming ? MailCheck : mail === "outbound" ? Send : CalendarClock;
+          return <li key={event.id} className="relative">
+            <span className={cn("absolute -left-[29px] top-2 flex size-6 items-center justify-center rounded-full border bg-background text-muted-foreground sm:-left-[37px]", tone)}><Icon size={13} aria-hidden="true" /></span>
+            <div className={cn("space-y-2 rounded-lg border p-4", tone)}>
+              <div className="flex flex-wrap justify-between gap-2 text-sm">
+                <strong>{eventLabel[event.after_data.action ?? event.after_data.decision ?? ""] ?? "Recruiter decision"}</strong>
+                <time className="text-xs text-muted-foreground" dateTime={event.occurred_at}>{displayTime(event.occurred_at)}</time>
+              </div>
+              {mail && <div className="min-w-0 text-xs text-muted-foreground">
+                <p className="break-all">{incoming ? "From" : "To"} {incoming ? event.after_data.from : event.after_data.to}</p>
+                {event.after_data.subject && <p className="mt-1 break-words font-medium text-foreground">{event.after_data.subject}</p>}
+              </div>}
+              {event.after_data.starts_at && <p className="text-sm text-muted-foreground">Screening time <time dateTime={event.after_data.starts_at}>{screeningTime.format(new Date(event.after_data.starts_at))}</time></p>}
+              {event.reason && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{event.reason}</p>}
+            </div>
+          </li>;
+        })}</ol> : <p className="text-sm text-muted-foreground">Recruiter decisions and call notes will appear here.</p>}
       </section>
     </>}
   </section>;

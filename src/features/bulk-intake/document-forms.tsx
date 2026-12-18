@@ -86,15 +86,16 @@ export function JDForm({ job, indexing, reload }: {
       required: lines(form, "required"), preferred: lines(form, "preferred"),
       minimum_months: months(form, "minimum_months"), relevant_months: months(form, "relevant_months"),
     };
+    const additional = String(form.get("additional_details") ?? "").trim();
     if (!values.title) return;
     const path = base + "/phase2/jds/" + job.id;
     let revision = job.revision_id;
     setPendingAction(publish ? "publish" : "save");
     setError(undefined);
     try {
-      if (JSON.stringify(values) !== JSON.stringify(facts)) {
+      if (JSON.stringify(values) !== JSON.stringify(facts) || additional !== (job.additional_details ?? "")) {
         const next = await api<{ revision_id: string }>(path, {
-          method: "PATCH", body: JSON.stringify({ revision_id: revision, facts: values }),
+          method: "PATCH", body: JSON.stringify({ revision_id: revision, facts: values, additional_details: additional }),
         });
         revision = next.revision_id;
       }
@@ -114,7 +115,10 @@ export function JDForm({ job, indexing, reload }: {
   }
 
   return <form className={section} onSubmit={(event) => void submit(event)}>
-    <h2 className="font-semibold">{job.published ? "Edit JD" : "Review JD draft"}</h2>
+    <h2 className="font-semibold">{job.published ? "Job requirements" : "Job description draft"}</h2>
+    {(facts.minimum_months === null || !facts.required.length) && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      Missing details · {[facts.minimum_months === null && "Minimum experience", !facts.required.length && "Required qualifications"].filter(Boolean).join(" · ")}
+    </p>}
     <label htmlFor="phase2-job-title" className="block text-sm font-medium">Job title
       <Input id="phase2-job-title" className={field} name="title" maxLength={200} required defaultValue={facts.title} />
     </label>
@@ -135,14 +139,19 @@ export function JDForm({ job, indexing, reload }: {
         <Input id="phase2-job-relevant" className={field} name="relevant_months" type="number" min={0} max={960} defaultValue={facts.relevant_months ?? ""} />
       </label>
     </div>
+    <details className="rounded-lg border p-3" open={Boolean(job.additional_details)}>
+      <summary className="cursor-pointer text-sm font-medium">Add missing details or recruiter notes</summary>
+      <textarea className={area} name="additional_details" rows={3} maxLength={4000}
+        placeholder="Add any extra requirements or clarification for matching…" defaultValue={job.additional_details ?? ""} aria-label="Additional job details" />
+    </details>
     {error && <ErrorNotice error={error} />}
     <div className="flex flex-wrap gap-2">
       <Button type="submit" variant="outline" className="min-w-28" disabled={busy || indexing} value="save"
         loading={pendingAction === "save"} loadingLabel="Saving draft">Save draft</Button>
-      {!job.published && <Button type="submit" className="min-w-28" disabled={busy || indexing} value="publish"
+      <Button type="submit" className="min-w-28" disabled={busy || indexing} value="publish"
         loading={pendingAction === "publish" || indexing} loadingLabel={indexing ? "Indexing job description" : "Publishing job description"}>
-        Publish JD
-      </Button>}
+        {job.published ? "Save & publish" : "Publish JD"}
+      </Button>
     </div>
   </form>;
 }

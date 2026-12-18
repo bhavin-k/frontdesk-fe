@@ -192,7 +192,7 @@ export function OpeningsPage() {
                     <div className="min-w-0">
                       <Link
                         className="line-clamp-2 text-base font-semibold after:absolute after:inset-0 after:rounded-2xl"
-                        href={`/dashboard/openings/${opening.id}`}
+                        href={`/dashboard/openings/${opening.id}?view=existing`}
                       >
                         {opening.title}
                       </Link>
@@ -313,7 +313,7 @@ export function NewOpeningPage() {
           <Button
             nativeButton={false}
             variant="outline"
-            render={<Link href="/dashboard/openings" />}
+            render={<Link href="/dashboard/openings?view=existing" />}
           >
             <ArrowLeft data-icon="inline-start" />
             {t("openings.back")}
@@ -331,7 +331,7 @@ export function NewOpeningPage() {
               base={base}
               onCreated={(opening) => {
                 void query.invalidateQueries({ queryKey: ["recruitment"] });
-                router.push(`/dashboard/openings/${opening.id}`);
+                router.push(`/dashboard/openings/${opening.id}?view=existing`);
               }}
             />
           )}

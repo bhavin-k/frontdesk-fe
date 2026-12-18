@@ -65,4 +65,4 @@ export default defineConfig([
     files: ["**/*.test.{ts,tsx}", "**/*.test-d.{ts,tsx}"],
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
-])
+]);

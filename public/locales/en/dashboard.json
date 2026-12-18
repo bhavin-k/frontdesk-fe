@@ -95,6 +95,7 @@
     "position_one": "{{count}} position",
     "position_other": "{{count}} positions",
     "uploadedJds": "Uploaded JD files",
+    "earlierOpenings": "Earlier openings",
     "backToOpenings": "Back to job openings",
     "receivedAria": "{{count}} CVs received",
     "filterStatus": "Filter by status",

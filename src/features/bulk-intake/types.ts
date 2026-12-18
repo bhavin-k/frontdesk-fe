@@ -35,6 +35,7 @@ export type DocumentFacts = {
 };
 
 type DocumentedExperience = { months: number; dates_incomplete: boolean };
+export type ConfirmedDetails = { total_months?: number; relevant_months?: Record<string, number>; note?: string };
 
 export type FileDetails = BatchFile & {
   kind: IntakeKind;
@@ -46,6 +47,7 @@ export type FileDetails = BatchFile & {
   phone_e164: string | null;
   experience?: DocumentedExperience | null;
   indexed?: boolean;
+  hr_details?: ConfirmedDetails | null;
 };
 
 export type Citation = { page: number; quote: string };
@@ -96,6 +98,7 @@ export type CVDetails = {
   contact_needed?: boolean;
   candidate_notes?: string | null;
   candidate_note_answers?: Record<string, string> | null;
+  hr_details?: ConfirmedDetails | null;
   experience?: DocumentedExperience | null;
   accepted: { opening_id: string; job_revision_id: string; title: string }[];
   match_run: MatchRun | null;
