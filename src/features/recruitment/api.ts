@@ -8,6 +8,20 @@ export class ApiError extends Error {
   }
 }
 
+const loginRedirectKey = "frontdesk.login-redirect-at";
+
+// The web session is gone, so send the user to sign in instead of showing an error.
+// The timestamp stops a redirect loop if /login bounces straight back here.
+function redirectToLogin() {
+  if (typeof window === "undefined" || window.location.pathname === "/login") return;
+  const last = Number(window.sessionStorage.getItem(loginRedirectKey) ?? 0);
+  if (Date.now() - last < 10_000) return;
+  window.sessionStorage.setItem(loginRedirectKey, String(Date.now()));
+  // A full load drops cached recruitment data along with the dead session.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign("/login");
+}
+
 export async function api<T>(
   path: string,
   init: RequestInit = {},
@@ -50,6 +64,8 @@ export async function apiWithStatus<T>(
       "INVALID_RESPONSE",
     );
   }
+  if (response.status === 401 && payload?.error?.code === "UNAUTHENTICATED")
+    redirectToLogin();
   if (!response.ok)
     throw new ApiError(
       payload?.error?.message ?? "The request could not be completed.",

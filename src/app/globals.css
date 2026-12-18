@@ -98,3 +98,42 @@
 .frontdesk-dashboard [data-slot="native-select-wrapper"]:has(#assessed-role) {
   width: 100%;
 }
+
+/* Sign-in and sign-up example hero: the match ring fills once and the
+   evidence checks fade in. Both stay still when motion is reduced. */
+@property --auth-ring-value {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+.auth-ring {
+  --auth-ring-value: var(--auth-ring-to, 0);
+  background: conic-gradient(
+    var(--success) calc(var(--auth-ring-value) * 1%),
+    var(--border) 0
+  );
+}
+.auth-ring-fill {
+  animation: auth-ring-fill 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both;
+}
+.auth-check {
+  animation: auth-check-in 0.4s ease both;
+  animation-delay: calc(0.6s + var(--auth-check-index, 0) * 0.2s);
+}
+@keyframes auth-ring-fill {
+  from {
+    --auth-ring-value: 0;
+  }
+}
+@keyframes auth-check-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-ring-fill,
+  .auth-check {
+    animation: none;
+  }
+}

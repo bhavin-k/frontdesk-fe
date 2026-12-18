@@ -3,7 +3,7 @@ import { Onest } from "next/font/google";
 import type { ReactNode } from "react";
 import { authCopy } from "@/lib/copy";
 import "./globals.css";
-import { Providers } from "@/components/providers";
+import { ThemeProvider } from "@/components/theme-provider";
 
 const onest = Onest({
   subsets: ["latin"],
@@ -21,7 +21,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={onest.variable} suppressHydrationWarning>
       <body>
-        <Providers>{children}</Providers>
+        {/* Only the theme is global; data, i18n and toast providers load with the dashboard and careers layouts. */}
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

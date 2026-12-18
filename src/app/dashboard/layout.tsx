@@ -5,6 +5,7 @@ import { getDashboardBootstrap, getInitialRecruitmentIdentity, isCandidatesReque
 import { BootstrapError } from "@/features/dashboard/bootstrap-error";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { BusinessProvider } from "@/features/dashboard/business-context";
+import { Providers } from "@/components/providers";
 
 export default async function DashboardLayout({
   children,
@@ -14,21 +15,23 @@ export default async function DashboardLayout({
   const [{ user }, jar] = await Promise.all([requireSession(), cookies()]);
   const initialIdentity = await getInitialRecruitmentIdentity();
   if (await isCandidatesRequest() && (await getDashboardBootstrap()).error) {
-    return <main className="p-8"><BootstrapError /></main>;
+    return <Providers><main className="p-8"><BootstrapError /></main></Providers>;
   }
   return (
-    <BusinessProvider
-      userId={user.id}
-      initialIdentity={initialIdentity}
-      initialBusinessId={jar.get("recruitment-business")?.value}
-    >
-      <DashboardShell
-        fakeMode={process.env.RECRUITMENT_PROVIDER_MODE === "fake"}
-        user={{ name: user.name, email: user.email }}
-        sidebarOpen={jar.get("sidebar_state")?.value !== "false"}
+    <Providers>
+      <BusinessProvider
+        userId={user.id}
+        initialIdentity={initialIdentity}
+        initialBusinessId={jar.get("recruitment-business")?.value}
       >
-        {children}
-      </DashboardShell>
-    </BusinessProvider>
+        <DashboardShell
+          fakeMode={process.env.RECRUITMENT_PROVIDER_MODE === "fake"}
+          user={{ name: user.name, email: user.email }}
+          sidebarOpen={jar.get("sidebar_state")?.value !== "false"}
+        >
+          {children}
+        </DashboardShell>
+      </BusinessProvider>
+    </Providers>
   );
 }
