@@ -14,6 +14,7 @@
   "save": "Save new weight version",
   "policy": "Career consistency and sustained responsibilities default to zero. Missing information, career gaps and protected personal traits must not be used as negative evidence.",
   "version": "Weight version {{version}}",
+  "defaultVersion": "Default weights",
   "run": "Request new ranking",
   "description": "Ranking uses a frozen job, resume and weight snapshot. It does not change the current checklist match or make a hiring decision.",
   "view": "View eight-section rankings",

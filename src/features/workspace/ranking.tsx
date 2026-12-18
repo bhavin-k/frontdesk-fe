@@ -77,7 +77,7 @@ function WeightsForm({
         className="flex flex-col gap-5"
       >
         <p className="text-xs text-muted-foreground">
-          {t("version", { version: rubric.version })}
+          {rubric.version ? t("version", { version: rubric.version }) : t("defaultVersion")}
         </p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {sections.map((section) => (

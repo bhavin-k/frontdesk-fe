@@ -1,5 +1,6 @@
 "use client";
 
+import { JobDescription } from "./job-description";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -208,7 +209,11 @@ export function OpeningSetup({
     }
   }
   const details = Object.entries(opening.details ?? {}).filter(
-    ([name, value]) => name !== "featured" && value !== null && value !== "",
+    ([name, value]) =>
+      name !== "featured" &&
+      name !== "candidate_requirements" &&
+      value !== null &&
+      value !== "",
   );
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -243,27 +248,24 @@ export function OpeningSetup({
               />
             ) : (
               <div className="flex flex-col gap-5">
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">
-                  {opening.job_description}
-                </p>
+                <JobDescription text={opening.job_description} />
                 {opening.details?.candidate_requirements && (
                   <div>
                     <h3 className="mb-3 text-sm font-semibold">
                       {t("design.requirements")}
                     </h3>
-                    <div className="flex flex-wrap gap-2">
+                    <ul className="flex flex-col gap-2 rounded-xl border bg-muted/20 p-4 text-sm leading-relaxed">
                       {opening.details.candidate_requirements
                         .split(/\n|;/)
-                        .filter((value) => value.trim())
+                        .map((value) => value.replace(/^[-*•]\s*/, "").trim())
+                        .filter(Boolean)
                         .map((value, index) => (
-                          <span
-                            key={index}
-                            className="rounded-full border bg-muted/50 px-3 py-1 text-xs"
-                          >
-                            {value.trim()}
-                          </span>
+                          <li key={index} className="flex gap-2.5">
+                            <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary/70" />
+                            <span>{value}</span>
+                          </li>
                         ))}
-                    </div>
+                    </ul>
                   </div>
                 )}
               </div>

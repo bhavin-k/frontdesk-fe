@@ -15,16 +15,17 @@ const nav = "flex flex-wrap items-center gap-4 text-sm font-medium text-primary 
 export function OpeningCatalog() {
   const params = useSearchParams();
   const { business } = useBusiness();
-  if (params.get("view") === "existing" || business?.role === "viewer") return <div className="space-y-4">
-    {business?.role !== "viewer" && <Link className="text-sm font-medium text-primary hover:underline" href="/dashboard/openings">View uploaded openings</Link>}
-    <OpeningsPage />
-  </div>;
-  return <div className="space-y-4">
+  if (params.get("view") === "uploaded" && business?.role !== "viewer") return <div className="space-y-4">
     <nav aria-label="Opening actions" className={nav}>
-      <Link href="/dashboard/openings/new">Create an opening</Link>
-      <Link href="/dashboard/openings?view=existing">Earlier openings</Link>
+      <Link href="/dashboard/openings">Back to job openings</Link>
     </nav>
     <CatalogPage kind="jd" />
+  </div>;
+  return <div className="space-y-4">
+    {business?.role !== "viewer" && <nav aria-label="Opening actions" className={nav}>
+      <Link href="/dashboard/openings?view=uploaded">Uploaded JD files</Link>
+    </nav>}
+    <OpeningsPage />
   </div>;
 }
 

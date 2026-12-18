@@ -310,7 +310,7 @@ function JobBody({ opening }: { opening: Opening }) {
               `${copy.created} ${displayTime(opening.created_at)} · `}
             {copy.code}: {opening.id.slice(0, 8).toUpperCase()}
             {opening.details.headcount &&
-              ` · ${opening.details.headcount} ${copy.headcount}`}
+              ` · ${opening.details.headcount} ${opening.details.headcount === 1 ? "opening" : copy.headcount}`}
           </p>
           {action.error && <ErrorNotice error={action.error} />}{" "}
           {publication.error && <ErrorNotice error={publication.error} />}

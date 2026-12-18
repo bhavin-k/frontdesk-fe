@@ -33,7 +33,6 @@ import {
   TableHead,
   TableRow,
   TableBody,
-  TableCell,
   TableCard,
 } from "@/components/ui/table";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
@@ -42,6 +41,7 @@ import { OpeningPublication } from "@/features/careers/publication-editor";
 import { RankingWeights } from "@/features/workspace/ranking";
 import { SectionBlock } from "@/components/section-block";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -166,94 +166,87 @@ export function OpeningsPage() {
         <TableCardSkeleton />
       ) : visible.length ? (
         <>
-          <TableCard>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("openings.titleColumn")}</TableHead>
-                  <TableHead>{t("openings.status")}</TableHead>
-                  <TableHead className="text-right">
-                    {t("overview.received")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("overview.shortlisted")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("overview.needsReview")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("overview.rejected")}
-                  </TableHead>
-                  <TableHead>{t("design.deadline")}</TableHead>
-                  <TableHead>{t("openings.actions")}</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visible.map((opening) => (
-                  <TableRow key={opening.id}>
-                    <TableCell className="font-semibold">
+          <ul className="grid gap-3 xl:grid-cols-2">
+            {visible.map((opening) => {
+              const c = counts.get(opening.id);
+              const total = c?.cvs_received ?? 0;
+              const parts = [
+                ["shortlisted", c?.shortlisted ?? 0, "bg-emerald-500"],
+                ["needsReview", c?.needs_review ?? 0, "bg-amber-500"],
+                ["rejected", c?.rejected ?? 0, "bg-muted-foreground/40"],
+              ] as const;
+              const meta = [
+                opening.details?.department,
+                opening.details?.location,
+                opening.details?.employment_type,
+                opening.details?.headcount
+                  ? `${opening.details.headcount} ${opening.details.headcount === 1 ? "position" : "positions"}`
+                  : null,
+              ].filter(Boolean);
+              return (
+                <li
+                  key={opening.id}
+                  className="group relative flex flex-col gap-4 rounded-2xl border bg-card p-5 transition-colors hover:border-foreground/25"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
                       <Link
-                        className="hover:underline"
+                        className="line-clamp-2 text-base font-semibold after:absolute after:inset-0 after:rounded-2xl"
                         href={`/dashboard/openings/${opening.id}`}
                       >
                         {opening.title}
                       </Link>
-                      <p className="mt-1 text-sm font-normal text-muted-foreground">
-                        {[
-                          opening.details?.department,
-                          opening.details?.location,
-                          opening.details?.employment_type,
-                        ]
-                          .filter(Boolean)
-                          .join(", ")}
-                      </p>
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge value={opening.status} />
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {counts.get(opening.id)?.cvs_received ?? 0}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {counts.get(opening.id)?.shortlisted ?? 0}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {counts.get(opening.id)?.needs_review ?? 0}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {counts.get(opening.id)?.rejected ?? 0}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
+                      {meta.length > 0 && (
+                        <p className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                          {meta.map((item, index) => (
+                            <span key={index} className="after:ml-2 after:text-muted-foreground/40 after:content-['·'] last:after:content-['']">
+                              {item}
+                            </span>
+                          ))}
+                        </p>
+                      )}
+                    </div>
+                    <StatusBadge value={opening.status} />
+                  </div>
+                  <div>
+                    <div
+                      className="flex h-2 overflow-hidden rounded-full bg-muted"
+                      role="img"
+                      aria-label={`${total} CVs received`}
+                    >
+                      {total > 0 &&
+                        parts.map(([key, value, color]) => (
+                          <span key={key} className={color} style={{ width: `${(value / total) * 100}%` }} />
+                        ))}
+                    </div>
+                    <dl className="mt-3 grid grid-cols-4 gap-2 text-sm">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">{t("overview.received")}</dt>
+                        <dd className="text-lg font-semibold tabular-nums">{total}</dd>
+                      </div>
+                      {parts.map(([key, value, color]) => (
+                        <div key={key}>
+                          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className={cn("size-2 rounded-full", color)} />
+                            {t(`overview.${key}`)}
+                          </dt>
+                          <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                    <span className="text-xs text-muted-foreground">
                       {opening.details?.application_deadline
-                        ? new Intl.DateTimeFormat("en-IN", {
-                            dateStyle: "medium",
-                            timeZone: "Asia/Kolkata",
-                          }).format(
-                            new Date(opening.details.application_deadline),
-                          )
-                        : "—"}
-                    </TableCell>
-                    <TableCell>
-                      <OpeningActions opening={opening} compact />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        nativeButton={false}
-                        variant="outline"
-                        size="sm"
-                        render={
-                          <Link href={`/dashboard/openings/${opening.id}`} />
-                        }
-                      >
-                        {t("design.open")}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableCard>
+                        ? `${t("design.deadline")}: ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(opening.details.application_deadline))}`
+                        : t("openings.noDeadline")}
+                    </span>
+                    <OpeningActions opening={opening} compact />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
               {t("design.showing", {
@@ -399,10 +392,18 @@ export function OpeningOverview({ id }: { id: string }) {
                 ))}
               </div>
             )}
-            <OpeningSetup
-              opening={opening.data}
-              sideContent={
-                <>
+            <Tabs defaultValue="role" className="gap-5">
+              <TabsList variant="line" className="h-auto w-full justify-start gap-1 overflow-x-auto border-b pb-0">
+                <TabsTrigger value="role">{t("dashboard:openings.tabs.role")}</TabsTrigger>
+                <TabsTrigger value="intake">{t("dashboard:openings.tabs.intake")}</TabsTrigger>
+                <TabsTrigger value="form">{t("dashboard:openings.tabs.form")}</TabsTrigger>
+                <TabsTrigger value="ranking">{t("dashboard:openings.tabs.ranking")}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="role">
+                <OpeningSetup opening={opening.data} />
+              </TabsContent>
+              <TabsContent value="intake" className="flex flex-col gap-5">
+                <div className="grid items-start gap-5 xl:grid-cols-2">
                   {opening.data.status === "active" && (
                     <Card>
                       <CardHeader>
@@ -437,13 +438,9 @@ export function OpeningOverview({ id }: { id: string }) {
                     </Card>
                   )}
                   <OpeningMailbox />
-                </>
-              }
-            />
-            {notice && <p role="status">{notice}</p>}
-            <OpeningPublication openingId={id} />
-            <RankingWeights openingId={id} />
-            <SectionBlock title={t("dashboard:openings.uploads")}>
+                </div>
+                {notice && <p role="status">{notice}</p>}
+                <SectionBlock title={t("dashboard:openings.uploads")}>
               <TableCard>
                 <Table>
                   <TableHeader>
@@ -480,6 +477,14 @@ export function OpeningOverview({ id }: { id: string }) {
                 onChange={setOffset}
               />
             </SectionBlock>
+              </TabsContent>
+              <TabsContent value="form">
+                <OpeningPublication openingId={id} />
+              </TabsContent>
+              <TabsContent value="ranking">
+                <RankingWeights openingId={id} />
+              </TabsContent>
+            </Tabs>
           </>
         )
       )}
