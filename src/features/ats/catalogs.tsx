@@ -17,17 +17,17 @@ export function OpeningCatalog() {
   const { t } = useTranslation("dashboard");
   const params = useSearchParams();
   const { business } = useBusiness();
-  if (params.get("view") === "uploaded" && business?.role !== "viewer") return <div className="space-y-4">
-    <nav aria-label="Opening actions" className={nav}>
-      <Link href="/dashboard/openings">{t("openings.backToOpenings")}</Link>
-    </nav>
-    <CatalogPage kind="jd" />
-  </div>;
-  return <div className="space-y-4">
+  if (params.get("view") === "existing" || business?.role === "viewer") return <div className="space-y-4">
     {business?.role !== "viewer" && <nav aria-label="Opening actions" className={nav}>
-      <Link href="/dashboard/openings?view=uploaded">{t("openings.uploadedJds")}</Link>
+      <Link href="/dashboard/openings">{t("openings.backToOpenings")}</Link>
     </nav>}
     <OpeningsPage />
+  </div>;
+  return <div className="space-y-4">
+    <nav aria-label="Opening actions" className={nav}>
+      <Link href="/dashboard/openings?view=existing">{t("openings.earlierOpenings")}</Link>
+    </nav>
+    <CatalogPage kind="jd" />
   </div>;
 }
 
@@ -41,7 +41,7 @@ export function HiringReview() {
   if (view === "screenings") return <div className="space-y-4">
     <nav className={nav} aria-label="Review tabs">
       <Link href="/dashboard/review">CV matches</Link>
-      <Link href="/dashboard/review?mode=uncertain">Evidence to verify</Link>
+      <Link href="/dashboard/review?mode=uncertain">Missing details</Link>
       <Link href="/dashboard/review?mode=history">History</Link>
     </nav>
     <Pipeline screeningReview />

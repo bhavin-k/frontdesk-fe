@@ -12,6 +12,7 @@ const states: Record<string, [string, string]> = {
   draft_update: ["Draft update", "amber"],
   identity_review: ["Confirm identity", "amber"],
   needs_review: ["Needs review", "amber"],
+  missing_details: ["Missing details", "amber"],
   held: ["Needs review", "amber"],
   published: ["Published", "green"],
   ready: ["Ready", "green"],

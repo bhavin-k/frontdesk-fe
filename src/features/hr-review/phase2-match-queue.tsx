@@ -13,7 +13,9 @@ import { Pagination, SelectFilter, useListControls, withReturn } from "@/feature
 import { ResultRowsSkeleton } from "@/features/bulk-intake/loading-skeletons";
 import type { Citation, Paged } from "@/features/bulk-intake/types";
 import { activeRuns, isEmptyRematch, matchQueue, RunStatus, usePhase2Summary, workspacePath } from "@/features/bulk-intake/workspace";
-import type { EvidenceReview } from "./phase2-evidence-actions";
+type EvidenceReview = {
+  experience_checks: { kind: "total" | "relevant"; documented_months: number; required_months: number; accepted_months: number }[];
+};
 
 type Eligibility = {
   kind: "retrieval";
@@ -58,7 +60,7 @@ export function percent(score: string | number) {
   return Number(score).toFixed(2) + "%";
 }
 
-const modes = [["pending", "CV matches"], ["uncertain", "Evidence to verify"], ["history", "History"]] as const;
+const modes = [["pending", "CV matches"], ["uncertain", "Missing details"], ["history", "History"]] as const;
 
 export function Phase2MatchQueue() {
   const { business } = useBusiness();
@@ -109,7 +111,7 @@ export function MatchQueuePage({ unified = false }: { unified?: boolean }) {
   const viewDescription = mode === "history"
     ? t("phase2.scoreHistoryHint")
     : mode === "uncertain"
-      ? t("phase2.evidenceQueueHint")
+      ? "Provide any missing information you know so Frontdesk can match again."
       : "Active pairs with a final grade above the review cutoff that are awaiting an HR decision.";
   return <section className="space-y-5">
     <PageIntro title="CV–JD matches" description={summary.data
@@ -137,6 +139,7 @@ export function MatchQueuePage({ unified = false }: { unified?: boolean }) {
         </SelectFilter>
       </div>
       <p className="px-4 pb-3 text-sm text-muted-foreground">{viewDescription}</p>
+      {mode === "uncertain" && <div className="px-4 pb-3"><Button size="sm" variant="outline" render={<Link href={workspacePath + "/cvs?needs_details=true"} />}>CVs with missing contact or experience</Button></div>}
       {queue.error && <div className="p-4"><ErrorNotice error={queue.error} retrying={queue.isFetching} retry={() => void queue.refetch()} /></div>}
       {queue.isPending && <ResultRowsSkeleton label="Loading matches" columns={5} />}
       {queue.data && (queue.data.items.length ? <div className="overflow-x-auto">
@@ -156,7 +159,7 @@ export function MatchQueuePage({ unified = false }: { unified?: boolean }) {
             return <tr key={match.resume_revision_id + match.job_revision_id} className="hover:bg-muted/30">
               <td className="min-w-44 px-4 py-3">
                 {mode === "uncertain"
-                  ? <p className="font-medium">{match.full_name ?? "Candidate"}</p>
+                  ? <Link className="font-medium hover:underline" href={detailHref}>{match.full_name ?? "Candidate"}</Link>
                   : <Link className="inline-flex items-center gap-1.5 font-medium hover:underline" href={detailHref}>
                     {match.full_name ?? "Candidate"} <ArrowUpRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                   </Link>}
@@ -165,10 +168,10 @@ export function MatchQueuePage({ unified = false }: { unified?: boolean }) {
               <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">{match.score !== null ? percent(match.score) : "—"}</td>
               <td className="px-4 py-3 tabular-nums">{context ? context.role_percent + "%" : "—"}</td>
               <td className="space-y-1 px-4 py-3">
-                <DocumentStatus status={match.decision ?? (mode === "pending" ? "needs_review" : match.status)} />
+                <DocumentStatus status={match.decision ?? (mode === "pending" ? "needs_review" : mode === "uncertain" ? "missing_details" : match.status)} />
                 {mode === "uncertain" && <Link className="block text-xs font-medium text-primary hover:underline" href={detailHref}
                   aria-label={t("phase2.evidenceReviewPair", { candidate: match.full_name ?? "Candidate", title: match.title })}>
-                  {t("phase2.evidenceReviewAction")}
+                  {context?.experience === "uncertain" ? "Add experience" : "Add details"}
                 </Link>}
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-muted-foreground"><time dateTime={date}>{displayTime(date)}</time></td>

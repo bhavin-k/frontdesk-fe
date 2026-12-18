@@ -339,7 +339,7 @@ export function Overview() {
                         <TableCell>
                           <Link
                             className="font-semibold hover:underline"
-                            href={`/dashboard/openings/${row.opening_id}`}
+                            href={`/dashboard/openings/${row.opening_id}?view=existing`}
                           >
                             {row.title}
                           </Link>

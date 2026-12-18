@@ -174,7 +174,7 @@ export function JobWorkspace({ id }: { id: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <Link
-        href="/dashboard/openings"
+        href="/dashboard/openings?view=existing"
         className="flex w-fit items-center gap-2 text-sm text-muted-foreground"
       >
         <ArrowLeft className="size-4" />
