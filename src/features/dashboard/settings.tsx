@@ -179,7 +179,7 @@ export function TeamSettingsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("settings.memberId")}</TableHead>
+                  <TableHead>{t("settings.member")}</TableHead>
                   <TableHead>{t("settings.role")}</TableHead>
                   <TableHead />
                 </TableRow>
@@ -187,12 +187,17 @@ export function TeamSettingsPage() {
               <TableBody>
                 {members.data?.map((member) => (
                   <TableRow key={member.user_id}>
-                    <TableCell className="font-mono text-xs">
-                      {member.user_id}
-                      {member.user_id === userId && (
-                        <span className="ml-2 font-sans text-muted-foreground">
-                          {t("settings.you")}
-                        </span>
+                    <TableCell>
+                      <div className="font-medium">
+                        {member.name || member.email || member.user_id}
+                        {member.user_id === userId && (
+                          <span className="ml-2 font-normal text-muted-foreground">
+                            {t("settings.you")}
+                          </span>
+                        )}
+                      </div>
+                      {member.name && member.email && (
+                        <div className="text-xs text-muted-foreground">{member.email}</div>
                       )}
                     </TableCell>
                     <TableCell>

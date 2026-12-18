@@ -151,4 +151,6 @@ export type Retention = {
 export type Member = {
   user_id: string;
   role: "admin" | "manager" | "recruiter" | "viewer";
+  name?: string | null;
+  email?: string | null;
 };

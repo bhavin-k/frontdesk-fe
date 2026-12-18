@@ -1,4 +1,5 @@
 import { ScreeningMailbox } from "@/features/ats/screening-mailbox";
+import { IntegrationsCatalog } from "@/features/dashboard/integrations-catalog";
 import { PageIntro } from "@/features/dashboard/ui";
 
 export default async function Page({ searchParams }: {
@@ -6,7 +7,8 @@ export default async function Page({ searchParams }: {
 }) {
   const { screeningGmail } = await searchParams;
   return <div className="space-y-5">
-    <PageIntro title="Integrations" description="Connect the Gmail inbox your team uses for screening." />
+    <PageIntro title="Integrations" description="Connect the tools your team already uses. Gmail is available now. Outlook is next." />
+    <IntegrationsCatalog />
     <ScreeningMailbox result={screeningGmail} />
   </div>;
 }

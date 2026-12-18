@@ -38,6 +38,11 @@ export function SettingsShell({ children }: { children: ReactNode }) {
               )}
             >
               {key === "integrations" ? "Integrations" : t(`settings.${key}`)}
+              {key === "dictionaries" && (
+                <span className="ml-2 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  {t("comingSoon.badge")}
+                </span>
+              )}
             </Link>
           ))}
         </nav>

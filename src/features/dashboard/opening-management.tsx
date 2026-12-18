@@ -10,7 +10,6 @@ import {
   Square,
   Pencil,
   Download,
-  Trash2,
   MoreHorizontal,
 } from "lucide-react";
 import {
@@ -19,13 +18,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldDescription,
-} from "@/components/ui/field";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
@@ -158,56 +150,8 @@ export function OpeningSetup({
   const { base, business } = useBusiness();
   const query = useQueryClient();
   const [editing, setEditing] = useState<Opening | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const canEdit = opening.status !== "closed" && business?.role !== "viewer";
   const refresh = () => query.invalidateQueries({ queryKey: ["recruitment"] });
-  async function upload(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const files = data
-      .getAll("files")
-      .filter((file): file is File => file instanceof File && file.size > 0);
-    if (!files.length) return;
-    if (
-      files.length + opening.documents.length > 5 ||
-      files.some((file) => file.size > 10 * 1024 * 1024)
-    ) {
-      setError(t("openings.setup.fileLimits"));
-      return;
-    }
-    data.set("expected_revision", String(opening.revision));
-    setBusy(true);
-    setError("");
-    try {
-      await api(`${base}/openings/${opening.id}/documents`, {
-        method: "POST",
-        body: data,
-      });
-      form.reset();
-      await refresh();
-    } catch (cause) {
-      setError((cause as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function remove(id: string) {
-    setBusy(true);
-    setError("");
-    try {
-      await api(
-        `${base}/openings/${opening.id}/documents/${id}?expected_revision=${opening.revision}`,
-        { method: "DELETE" },
-      );
-      await refresh();
-    } catch (cause) {
-      setError((cause as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
   const details = Object.entries(opening.details ?? {}).filter(
     ([name, value]) =>
       name !== "featured" &&
@@ -349,21 +293,6 @@ export function OpeningSetup({
                   <Download className="size-4 shrink-0" />
                   {file.file_name}
                 </a>
-                {canEdit && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => void remove(file.id)}
-                    aria-label={t("openings.removeDocument", {
-                      name: file.file_name,
-                    })}
-                  >
-                    <Trash2 data-icon="inline-start" />
-                    {t("openings.setup.remove")}
-                  </Button>
-                )}
               </div>
             ))}
             {!opening.documents?.length && (
@@ -371,42 +300,10 @@ export function OpeningSetup({
                 {t("openings.noDocuments")}
               </p>
             )}
-            {canEdit && base && opening.documents.length < 5 && (
-              <form method="post" onSubmit={upload}>
-                <fieldset disabled={busy}>
-                  <FieldGroup>
-                    <Field>
-                      <FieldLabel htmlFor="additional-job-files">
-                        {t("openings.addDocuments")}
-                      </FieldLabel>
-                      <Input
-                        id="additional-job-files"
-                        name="files"
-                        type="file"
-                        multiple
-                        required
-                        accept=".pdf,.docx,.doc"
-                      />
-                      <FieldDescription>
-                        {t("openings.setup.fileLimits")}
-                      </FieldDescription>
-                    </Field>
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      className="w-fit"
-                      loading={busy}
-                    >
-                      {t("openings.uploadDocuments")}
-                    </Button>
-                  </FieldGroup>
-                </fieldset>
-              </form>
-            )}
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
+            {canEdit && (
+              <p className="text-sm text-muted-foreground">
+                {t("openings.documentsViaBulkMatch")}
+              </p>
             )}
           </CardContent>
         </Card>

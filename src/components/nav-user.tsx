@@ -73,8 +73,8 @@ export function NavUser({ user }: { user: { name: string; email: string } }) {
               </AvatarFallback>
             </Avatar>
             <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-              <span className="truncate font-medium">{user.name}</span>
-              <span className="truncate text-xs text-muted-foreground">
+              <span className="truncate font-medium" title={user.name}>{user.name}</span>
+              <span className="truncate text-xs text-muted-foreground" title={user.email}>
                 {user.email}
               </span>
             </div>

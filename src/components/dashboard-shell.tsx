@@ -10,6 +10,12 @@ import {
   Blocks,
   Settings,
   Files,
+  CalendarDays,
+  Users,
+  FolderOpen,
+  ChartColumnIncreasing,
+  ClipboardList,
+  PhoneCall,
 } from "lucide-react";
 import { DashboardToolbar } from "./dashboard-toolbar";
 import { FrontdeskMark } from "./frontdesk-mark";
@@ -37,17 +43,31 @@ import { Alert, AlertDescription } from "./ui/alert";
 
 const groups = [
   {
-    name: "recruitment",
+    name: "hire",
     items: [
       ["overview", "/dashboard", Home],
       ["openings", "/dashboard/openings", BriefcaseBusiness],
-      ["uploads", workspacePath, Files],
       ["pipeline", "/dashboard/pipeline", Blocks],
+      ["calls", "/dashboard/screening-calls", PhoneCall],
+      ["interviews", "/dashboard/interviews", CalendarDays],
     ],
   },
   {
-    name: "workspace",
+    name: "talent",
     items: [
+      ["candidates", "/dashboard/candidates", Users],
+      ["uploads", workspacePath, Files],
+      ["pools", "/dashboard/talent-pools", FolderOpen],
+    ],
+  },
+  {
+    name: "insights",
+    items: [["analytics", "/dashboard/analytics", ChartColumnIncreasing]],
+  },
+  {
+    name: "setup",
+    items: [
+      ["questions", "/dashboard/question-studio", ClipboardList],
       ["settings", "/dashboard/settings/business", Settings],
     ],
   },
@@ -172,7 +192,7 @@ export function DashboardShell({
       <SidebarProvider
         defaultOpen={sidebarOpen}
         className="relative min-h-0 flex-1 overflow-hidden"
-        style={{ "--sidebar-width": "16rem", "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
+        style={{ "--sidebar-width": "17.5rem", "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
       >
         <Navigation user={user} fakeMode={fakeMode} />
         <SidebarInset
@@ -185,7 +205,7 @@ export function DashboardShell({
             group={
               groups.find((group) =>
                 group.items.some((item) => item[0] === current?.[0]),
-              )?.name ?? "recruitment"
+              )?.name ?? "hire"
             }
           />
           <div

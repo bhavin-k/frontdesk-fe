@@ -86,6 +86,9 @@ export function ScreeningQuestions() {
         {openings.data?.openings.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
       </select>
     </label>
+    {openings.data && openings.data.openings.length === 0 && <p role="status" className="max-w-2xl text-sm text-muted-foreground">
+      No openings are available for screening questions yet. An opening shows up here once its job description is published (Bulk Match, then Upload JDs).
+    </p>}
     {opening && base && canWrite && sets.data && <ScreeningInformation key={opening} base={base}
       opening={opening} selected={sets.data.information_fields ?? []} refresh={() => sets.refetch()} />}
     <section className="space-y-3 rounded-xl border bg-card p-5">

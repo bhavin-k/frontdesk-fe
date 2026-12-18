@@ -65,5 +65,17 @@
   "gu-IN": "Gujarati",
   "ownScorecard": "You have already submitted a scorecard.",
   "loading": "Loading…",
-  "applicationPage": "Applications are shown 100 at a time. Use Previous/Next to find older applications."
+  "applicationPage": "Applications are shown 100 at a time. Use Previous/Next to find older applications.",
+  "roadmap": {
+    "badge": "Coming soon",
+    "title": "Human interviews",
+    "intro": "Round 1 is the AI screening call: it asks your prebuilt questions and scores the answers (see AI screening). This page is for the human rounds that follow.",
+    "steps": [
+      "From a shortlisted candidate in Pipeline, choose Schedule interview. Frontdesk checks the interviewer's Outlook calendar and creates a Microsoft Teams meeting.",
+      "The Teams invite goes by email to both the interviewer and the candidate.",
+      "An AI assistant joins the call to help the interviewer: suggested follow-up questions, live notes and a draft scorecard.",
+      "Scorecards and decisions are saved here and move the candidate to the next pipeline stage."
+    ],
+    "note": "Needs the Outlook integration (Settings, Integrations). The Pipeline's Human interview stage already shows who is ready."
+  }
 }
