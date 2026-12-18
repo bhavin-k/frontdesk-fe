@@ -9,6 +9,6 @@ export default async function Page({
   searchParams: Promise<{ view?: string }>;
 }) {
   const { id } = await params;
-  if ((await searchParams).view === "uploaded") return <JobPage opening={id} />;
-  return <JobWorkspace id={id} />;
+  if ((await searchParams).view === "existing") return <JobWorkspace id={id} />;
+  return <JobPage opening={id} />;
 }
