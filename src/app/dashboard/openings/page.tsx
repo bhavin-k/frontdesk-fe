@@ -1,2 +1,2 @@
-import { CatalogPage } from "@/features/bulk-intake/catalogs";
-export default function Page() { return <CatalogPage kind="jd" />; }
+import { OpeningCatalog } from "@/features/ats/catalogs";
+export default function Page() { return <OpeningCatalog />; }
