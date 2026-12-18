@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -83,6 +84,7 @@ function BlockView({ block }: { block: Block }) {
 }
 
 export function JobDescription({ text }: { text: string }) {
+  const { t } = useTranslation("dashboard");
   const sections = parseJobDescription(text);
   const [open, setOpen] = useState<Record<number, boolean>>({});
   const titled = sections.filter((s) => s.title).length;
@@ -97,7 +99,7 @@ export function JobDescription({ text }: { text: string }) {
           className="w-fit text-xs font-medium text-muted-foreground hover:text-foreground"
           onClick={() => setOpen(Object.fromEntries(sections.map((_, i) => [i, !allOpen])))}
         >
-          {allOpen ? "Collapse all sections" : "Expand all sections"}
+          {allOpen ? t("openings.collapseSections") : t("openings.expandSections")}
         </button>
       )}
       {sections.map((section, index) =>

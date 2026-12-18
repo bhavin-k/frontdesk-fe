@@ -180,7 +180,7 @@ export function OpeningsPage() {
                 opening.details?.location,
                 opening.details?.employment_type,
                 opening.details?.headcount
-                  ? `${opening.details.headcount} ${opening.details.headcount === 1 ? "position" : "positions"}`
+                  ? t("openings.position", { count: opening.details.headcount })
                   : null,
               ].filter(Boolean);
               return (
@@ -212,7 +212,7 @@ export function OpeningsPage() {
                     <div
                       className="flex h-2 overflow-hidden rounded-full bg-muted"
                       role="img"
-                      aria-label={`${total} CVs received`}
+                      aria-label={t("openings.receivedAria", { count: total })}
                     >
                       {total > 0 &&
                         parts.map(([key, value, color]) => (

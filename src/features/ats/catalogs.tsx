@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { CatalogPage } from "@/features/bulk-intake/catalogs";
 import { MatchQueuePage } from "@/features/hr-review/phase2-match-queue";
@@ -13,17 +14,18 @@ import { Pipeline } from "./pipeline";
 const nav = "flex flex-wrap items-center gap-4 text-sm font-medium text-primary [&_a]:hover:underline";
 
 export function OpeningCatalog() {
+  const { t } = useTranslation("dashboard");
   const params = useSearchParams();
   const { business } = useBusiness();
   if (params.get("view") === "uploaded" && business?.role !== "viewer") return <div className="space-y-4">
     <nav aria-label="Opening actions" className={nav}>
-      <Link href="/dashboard/openings">Back to job openings</Link>
+      <Link href="/dashboard/openings">{t("openings.backToOpenings")}</Link>
     </nav>
     <CatalogPage kind="jd" />
   </div>;
   return <div className="space-y-4">
     {business?.role !== "viewer" && <nav aria-label="Opening actions" className={nav}>
-      <Link href="/dashboard/openings?view=uploaded">Uploaded JD files</Link>
+      <Link href="/dashboard/openings?view=uploaded">{t("openings.uploadedJds")}</Link>
     </nav>}
     <OpeningsPage />
   </div>;
