@@ -1,5 +1,4 @@
 # Local configuration and credentials
-.env*
 !.env.example
 !.env.docker.example
 .local/
@@ -48,7 +47,7 @@ test-results/
 
 # Editor and OS files
 .idea/
-.vscode/
 .DS_Store
 Thumbs.db
 Desktop.ini
+config.bat
