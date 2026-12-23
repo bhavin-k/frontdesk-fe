@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatExperience } from "@/lib/locale";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
 import { DocumentStatus } from "@/features/bulk-intake/document-status";
@@ -59,13 +60,13 @@ export function MatchDetail({ cv, jd }: { cv: string; jd: string }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <Metric label="Final grade" value={item.score !== null ? percent(item.score) : "Details needed"} />
         <Metric label="Role alignment" value={context ? context.role_percent + "%" : "Unavailable"} />
-        <Metric label="Documented total experience" value={context ? context.total_months + " months" : "Unavailable"} />
+        <Metric label="Documented total experience" value={formatExperience(context?.total_months)} />
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div className="space-y-4">
           {needsEvidence && item.active && resume.data && <CandidateDetailsEditor file={resume.data}
             job={{ id: jd, title: item.title }} issues={[
-              ...(item.evidence_review?.experience_checks.map(check => `${check.kind === "relevant" ? "Relevant" : "Total"} experience — ${check.documented_months} documented months, ${check.accepted_months} needed`) ?? []),
+              ...(item.evidence_review?.experience_checks.map(check => `${check.kind === "relevant" ? "Relevant" : "Total"} experience — ${formatExperience(check.documented_months)} documented, ${formatExperience(check.accepted_months)} needed`) ?? []),
               ...(context?.role === "uncertain" ? ["Relevant work responsibilities or project details needed"] : []),
               ...(context?.experience === "uncertain" && !item.evidence_review?.experience_checks.length ? ["Work experience needs confirmation"] : []),
             ]} onSaved={revision => router.replace(matchQueue(undefined, revision))}
@@ -88,8 +89,8 @@ export function MatchDetail({ cv, jd }: { cv: string; jd: string }) {
             <div className="space-y-1"><h3 className="text-sm font-medium">Role alignment</h3>
               <p className="text-sm text-muted-foreground">{context.role_reason}</p></div>
             <div className="space-y-1"><h3 className="text-sm font-medium">Experience check</h3>
-              <p className="text-sm text-muted-foreground">Total {context.total_months} months · JD minimum {context.minimum_months ?? "—"}</p>
-              <p className="text-sm text-muted-foreground">Relevant {context.relevant_months} months · JD minimum {context.required_relevant_months ?? "—"}</p>
+              <p className="text-sm text-muted-foreground">Total {formatExperience(context.total_months)} · JD minimum {formatExperience(context.minimum_months, "—")}</p>
+              <p className="text-sm text-muted-foreground">Relevant {formatExperience(context.relevant_months)} · JD minimum {formatExperience(context.required_relevant_months, "—")}</p>
               <p className="text-xs text-muted-foreground">JD minimums allow a six-month tolerance.</p>
             </div>
             {context.project_reason && <div className="space-y-1"><h3 className="text-sm font-medium">Project depth{context.project_depth ? " · " + context.project_depth : ""}</h3>

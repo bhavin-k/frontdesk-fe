@@ -8,25 +8,16 @@ import { cn } from "@/lib/utils";
 export function SettingsShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation("dashboard");
   const pathname = usePathname();
+  const settings = ["business", "team", "integrations", "retention", "account", "appearance"] as const;
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("settings.title")} />
       <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-8">
         <nav
-          className="flex flex-wrap gap-1 md:w-56 md:shrink-0 md:flex-col"
+          className="flex flex-wrap gap-1 md:w-48 md:shrink-0 md:flex-col"
           aria-label={t("settings.title")}
         >
-          {(
-            [
-              "business",
-              "team",
-              "retention",
-              "integrations",
-              "dictionaries",
-              "account",
-              "appearance",
-            ] as const
-          ).map((key) => (
+          {settings.map((key) => (
             <Link
               key={key}
               href={`/dashboard/settings/${key}`}
@@ -37,7 +28,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
                   "bg-card font-semibold text-foreground ring-1 ring-border",
               )}
             >
-              {key === "integrations" ? "Integrations" : t(`settings.${key}`)}
+              {key === "integrations" ? t("nav.integrations") : t(`settings.${key}`)}
             </Link>
           ))}
         </nav>

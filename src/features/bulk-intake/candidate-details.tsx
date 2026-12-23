@@ -12,6 +12,7 @@ import { useBusiness } from "@/features/dashboard/business-context";
 import { ErrorNotice } from "@/features/dashboard/ui";
 import { api } from "@/features/recruitment/api";
 import { cn } from "@/lib/utils";
+import { formatExperience } from "@/lib/locale";
 import type { CVDetails, FileDetails } from "./types";
 import { activeFiles } from "./document-status";
 import { DocumentActions } from "./document-actions";
@@ -59,13 +60,14 @@ export function CandidateDetailsEditor({ file, job, issues = [], onSaved, onDisc
       const data = await api<{ revision_id: string; status: string }>(base + "/phase2/cvs/" + file.revision_id + "/details", {
         method: "PATCH", body: JSON.stringify({ name: value("name") || null, email: value("email") || null,
           phone: value("phone") || null, total_months: months("total"), relevant_months: months("relevant"),
+          current_city: value("city") || null, current_state: value("state") || null,
           job_revision_id: job?.id ?? null, note: value("note") }),
       });
       setOpen(false);
       refresh();
       toast.success(data.status === "matching" ? "Details saved. Matching restarted." : "Details saved.");
       if (onSaved) onSaved(data.revision_id);
-      else router.replace(workspacePath + "/cvs/" + data.revision_id);
+      else router.replace("/dashboard/candidates/" + data.revision_id + "?view=uploaded");
     } catch (cause) {
       setError(cause as Error);
     } finally {
@@ -84,7 +86,7 @@ export function CandidateDetailsEditor({ file, job, issues = [], onSaved, onDisc
           {missing.map((item) => <li key={item} className="flex items-start gap-2"><span className="mt-2 size-1.5 shrink-0 rounded-full bg-amber-500" />{item}</li>)}
         </ul> : <p className="mt-1 text-sm text-muted-foreground">Add any extra information you know about this candidate.</p>}
         {file.hr_details?.note && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{file.hr_details.note}</p>}
-        {file.hr_details?.total_months != null && <p className="mt-2 text-sm font-medium">HR-confirmed experience · {file.hr_details.total_months} months</p>}
+        {file.hr_details?.total_months != null && <p className="mt-2 text-sm font-medium">HR-confirmed experience · {formatExperience(file.hr_details.total_months)}</p>}
       </div>
     </div>
     <div className="flex flex-wrap items-center gap-2">
@@ -108,6 +110,8 @@ export function CandidateDetailsEditor({ file, job, issues = [], onSaved, onDisc
             <label htmlFor={fieldId + "-name"} className="grid gap-1.5 font-medium">Full name<Input id={fieldId + "-name"} name="name" defaultValue={file.facts?.name ?? ""} maxLength={200} readOnly={Boolean(file.facts?.name)} /></label>
             <label htmlFor={fieldId + "-email"} className="grid gap-1.5 font-medium">Email address<Input id={fieldId + "-email"} name="email" type="email" defaultValue={file.facts?.email ?? ""} readOnly={Boolean(file.facts?.email && !file.contact_needed)} /></label>
             <label htmlFor={fieldId + "-phone"} className="grid gap-1.5 font-medium">Phone number<Input id={fieldId + "-phone"} name="phone" type="tel" placeholder="+91…" defaultValue={file.phone_e164 ?? ""} /></label>
+            <label htmlFor={fieldId + "-city"} className="grid gap-1.5 font-medium">Current city<Input id={fieldId + "-city"} name="city" maxLength={160} defaultValue={file.city ?? file.hr_details?.current_city ?? file.facts?.current_city ?? ""} /></label>
+            <label htmlFor={fieldId + "-state"} className="grid gap-1.5 font-medium">Current state<Input id={fieldId + "-state"} name="state" maxLength={160} defaultValue={file.state ?? file.hr_details?.current_state ?? file.facts?.current_state ?? ""} /></label>
             <label htmlFor={fieldId + "-total"} className="grid gap-1.5 font-medium">Total experience (months)<Input id={fieldId + "-total"} name="total" type="number" min={0} max={960} defaultValue={file.hr_details?.total_months ?? ""} /></label>
             {job && <label htmlFor={fieldId + "-relevant"} className="grid gap-1.5 font-medium sm:col-span-2">Relevant experience for {job.title} (months)
               <Input id={fieldId + "-relevant"} name="relevant" type="number" min={0} max={960} defaultValue={file.hr_details?.relevant_months?.[job.id] ?? ""} />

@@ -5,25 +5,11 @@ const uuid =
 const tenant = `/tenants/${uuid}`;
 const rules = [
   ["GET", "/me"],
-  ["GET", "/dashboard-bootstrap"],
   ["POST", "/tenants"],
   ["GET", tenant],
-  ["GET", `${tenant}/overview`],
-  ["GET", `${tenant}/openings`],
-  ["POST", `${tenant}/openings`],
-  ["GET", `${tenant}/openings/${uuid}`],
-  ["GET", `${tenant}/openings/${uuid}/candidates`],
-  ["PATCH", `${tenant}/openings/${uuid}/presentation`],
-  ["PATCH", `${tenant}/openings/${uuid}`],
-  ["POST", `${tenant}/openings/${uuid}/actions`],
-  ["GET", `${tenant}/openings/${uuid}/documents`],
-  ["POST", `${tenant}/openings/${uuid}/documents`],
-  ["GET", `${tenant}/openings/${uuid}/documents/${uuid}/file`],
-  ["DELETE", `${tenant}/openings/${uuid}/documents/${uuid}`],
-  ["POST", `${tenant}/openings/${uuid}/cv-uploads`],
-  ["GET", `${tenant}/cv-uploads`],
   ["POST", `${tenant}/phase2/batches`],
   ["GET", `${tenant}/phase2/batches`],
+  ["GET", `${tenant}/phase2/email-intake`],
   ["GET", `${tenant}/phase2/batches/${uuid}`],
   ["POST", `${tenant}/phase2/batches/${uuid}/files/${uuid}`],
   ["GET", `${tenant}/phase2/files/${uuid}`],
@@ -42,11 +28,14 @@ const rules = [
   ["DELETE", `${tenant}/phase2/archive/(?:cv|jd)/${uuid}`],
   ["GET", `${tenant}/phase2/jds/${uuid}`],
   ["PATCH", `${tenant}/phase2/jds/${uuid}`],
+  ["PATCH", `${tenant}/phase2/jds/${uuid}/status`],
   ["POST", `${tenant}/phase2/jds/${uuid}/publish`],
   ["GET", `${tenant}/phase2/matches`],
   ["GET", `${tenant}/phase2/matches/${uuid}/${uuid}`],
   ["POST", `${tenant}/phase2/matches/${uuid}/${uuid}/decision`],
   ["GET", `${tenant}/ats/pipeline`],
+  ["GET", `${tenant}/ats/insights`],
+  ["POST", `${tenant}/ats/insights/briefing`],
   ["GET", `${tenant}/ats/applications/${uuid}`],
   ["POST", `${tenant}/ats/applications/${uuid}/actions`],
   ["POST", `${tenant}/ats/applications/${uuid}/invite`],
@@ -56,72 +45,21 @@ const rules = [
   ["POST", `${tenant}/ats/mailbox/callback`],
   ["POST", `${tenant}/ats/mailbox/primary`],
   ["POST", `${tenant}/ats/mailbox/disconnect`],
+  ["GET", `${tenant}/ats/screenings`],
   ["GET", `${tenant}/ats/screenings/${uuid}`],
   ["GET", `${tenant}/ats/screenings/${uuid}/test-link`],
   ["GET", `${tenant}/ats/screenings/${uuid}/attempts/${uuid}`],
   ["GET", `${tenant}/ats/screenings/${uuid}/attempts/${uuid}/audio`],
+  ["GET", `${tenant}/ats/screenings/${uuid}/attempts/${uuid}/waveform`],
   ["POST", `${tenant}/ats/screenings/${uuid}/attempts/${uuid}/align`],
   ["GET", `${tenant}/ats/question-sets`],
+  ["GET", `${tenant}/ats/question-sets/${uuid}`],
   ["POST", `${tenant}/ats/question-sets`],
   ["POST", `${tenant}/ats/question-sets/import`],
   ["PATCH", `${tenant}/ats/openings/${uuid}/screening-information`],
   ["POST", `${tenant}/ats/question-sets/${uuid}/assign`],
-  ["GET", `${tenant}/cv-uploads/${uuid}`],
-  ["GET", `${tenant}/cv-uploads/${uuid}/file`],
-  ["GET", `${tenant}/candidates`],
-  ["GET", `${tenant}/candidates/${uuid}`],
-  ["PATCH", `${tenant}/candidates/${uuid}`],
-  ["GET", `${tenant}/candidates/${uuid}/resumes`],
-  ["GET", `${tenant}/identity-reviews`],
-  ["GET", `${tenant}/identity-reviews/${uuid}`],
-  ["POST", `${tenant}/identity-reviews/${uuid}/resolve`],
-  ["GET", `${tenant}/applications/${uuid}`],
-  ["GET", `${tenant}/applications/${uuid}/match-results`],
-  ["GET", `${tenant}/applications/${uuid}/role-assessments/${uuid}`],
-  ["POST", `${tenant}/applications/${uuid}/review-decisions`],
-  ["GET", `${tenant}/review-queue`],
   ["GET", `${tenant}/retention-settings`],
   ["PATCH", `${tenant}/retention-settings`],
-  ["GET", `${tenant}/openings/${uuid}/publication`],
-  ["PATCH", `${tenant}/openings/${uuid}/publication`],
-  ["GET", `${tenant}/openings/${uuid}/public-applications`],
-  ["POST", `${tenant}/authoring/job-description`],
-  ["POST", `${tenant}/authoring/interview-questions`],
-  ["GET", `${tenant}/company-services`],
-  ["GET", `${tenant}/usage`],
-  ["GET", `${tenant}/notifications`],
-  ["GET", `${tenant}/hiring-analytics`],
-  ["GET", `${tenant}/search`],
-  ["GET", `${tenant}/alerts`],
-  ["POST", `${tenant}/alerts/${uuid}/read`],
-  ["GET", `${tenant}/openings/${uuid}/ranking-rubric`],
-  ["POST", `${tenant}/openings/${uuid}/ranking-rubric`],
-  ["GET", `${tenant}/applications/${uuid}/rankings`],
-  ["POST", `${tenant}/applications/${uuid}/rankings`],
-  ["GET", `${tenant}/interviews`],
-  ["POST", `${tenant}/interviews`],
-  ["POST", `${tenant}/interviews/${uuid}/actions`],
-  ["GET", `${tenant}/interviews/${uuid}/scorecards`],
-  ["POST", `${tenant}/interviews/${uuid}/scorecards`],
-  ["GET", `${tenant}/agent-settings`],
-  ["PATCH", `${tenant}/agent-settings`],
-  ["GET", `${tenant}/pipeline`],
-  ["GET", `${tenant}/candidates/${uuid}/applications`],
-  ["POST", `${tenant}/candidates/${uuid}/applications`],
-  ["GET", `${tenant}/candidates/${uuid}/activity`],
-  ["GET", `${tenant}/candidates/${uuid}/detail-context`],
-  ["POST", `${tenant}/candidates/${uuid}/notes`],
-  ["PATCH", `${tenant}/candidates/${uuid}/tags`],
-  ["POST", `${tenant}/applications/${uuid}/stage`],
-  ["GET", `${tenant}/talent-pools`],
-  ["POST", `${tenant}/talent-pools`],
-  ["PATCH", `${tenant}/talent-pools/${uuid}`],
-  ["GET", `${tenant}/talent-pools/${uuid}/members`],
-  ["POST", `${tenant}/talent-pools/${uuid}/members`],
-  ["DELETE", `${tenant}/talent-pools/${uuid}/members/${uuid}`],
-  ["GET", `${tenant}/dictionaries`],
-  ["POST", `${tenant}/dictionaries`],
-  ["DELETE", `${tenant}/dictionaries/${uuid}`],
   ["PATCH", `${tenant}/members/${uuid}`],
   ["GET", `${tenant}/members`],
   ["POST", `${tenant}/members`],
@@ -186,54 +124,23 @@ export async function forwardRecruitmentRequest(
   }
   const target = new URL(`/api/v1${path}`, base);
   const incoming = new URL(request.url);
+  const allowedQuery = path.endsWith("/ats/pipeline")
+    ? ["limit", "offset", "opening", "candidate", "step", "q", "interview_ready"]
+    : path.endsWith("/ats/question-sets")
+      ? ["opening", "limit", "offset", "q"]
+      : path.endsWith("/ats/screenings")
+        ? ["opening", "limit", "offset", "q", "status", "sort", "direction"]
+      : path.endsWith("/phase2/matches")
+        ? ["limit", "offset", "mode", "sort", "direction", "jd", "cv", "run", "score_band"]
+        : path.endsWith("/phase2/jds")
+          ? ["limit", "offset", "q", "category", "status", "sort", "direction"]
+          : path.endsWith("/phase2/cvs")
+            ? ["limit", "offset", "q", "status", "sort", "direction", "needs_details", "city", "state", "source"]
+            : path.endsWith("/phase2/batches")
+              ? ["limit", "offset", "direction"]
+              : [];
   for (const key of incoming.searchParams.keys()) {
-    if (
-      !(
-        /\/openings\/[^/]+\/candidates$/.test(path)
-          ? [
-              "q",
-              "stage",
-              "source",
-              "location",
-              "alerts",
-              "min_score",
-              "min_experience",
-              "sort",
-              "direction",
-              "limit",
-              "offset",
-            ]
-          : path === "/dashboard-bootstrap"
-            ? ["tenant_id"]
-            : path.endsWith("/search")
-              ? ["q"]
-              : path.endsWith("/hiring-analytics")
-                ? ["days"]
-                : path.endsWith("/overview")
-                  ? ["opening_id", "days"]
-                  : /\/openings$/.test(path)
-                    ? ["limit", "offset", "status"]
-                    : /\/documents\//.test(path)
-                      ? ["expected_revision"]
-                      : path.endsWith("/ats/pipeline")
-                        ? ["limit", "offset", "opening", "candidate", "step", "q", "interview_ready"]
-                        : path.endsWith("/ats/question-sets")
-                          ? ["opening"]
-                          : path.endsWith("/phase2/matches")
-                        ? ["limit", "offset", "mode", "sort", "direction", "jd", "cv", "run"]
-                        : path.endsWith("/phase2/jds")
-                          ? ["limit", "offset", "q", "category", "status", "sort", "direction"]
-                          : path.endsWith("/phase2/cvs")
-                            ? ["limit", "offset", "q", "status", "sort", "direction"]
-                            : path.endsWith("/phase2/batches")
-                              ? ["limit", "offset", "direction"]
-                              : path.endsWith("/cv-uploads")
-                                ? ["limit", "offset", "opening_id"]
-                                : path.endsWith("/detail-context")
-                                  ? ["application_id"]
-                                  : ["limit", "offset"]
-      ).includes(key)
-    )
+    if (!allowedQuery.includes(key))
       return error("INVALID_QUERY", "Unsupported query parameter.", 400);
   }
   target.search = incoming.search;
@@ -244,26 +151,14 @@ export async function forwardRecruitmentRequest(
   const contentType = request.headers.get("content-type");
   const archiveDelete = request.method === "DELETE" && /\/phase2\/archive\/(?:cv|jd)\//.test(path);
   const upload = request.method === "POST" && (
-    path.endsWith("/cv-uploads") ||
     path.endsWith("/ats/question-sets/import") ||
     /\/phase2\/batches\/[^/]+\/files\/[^/]+$/.test(path)
   );
-  const applicationReview =
-    /\/applications\/[^/]+(?:\/(?:match-results|review-decisions))?$/.test(
-      path,
-    );
-  const openingSave =
-    (request.method === "POST" && /\/openings$/.test(path)) ||
-    (request.method === "PATCH" && /\/openings\/[^/]+$/.test(path));
-  const jobFiles =
-    request.method === "POST" &&
-    (path.endsWith("/openings") || path.endsWith("/documents")) &&
-    /^multipart\/form-data;.*boundary=/i.test(contentType ?? "");
   if (request.method === "POST" || request.method === "PATCH" || archiveDelete) {
     if (
       !contentType ||
       !(
-        upload || jobFiles
+        upload
           ? /^multipart\/form-data;.*boundary=/i
           : /^application\/json(?:;|$)/i
       ).test(contentType)
@@ -284,13 +179,11 @@ export async function forwardRecruitmentRequest(
         ? undefined
         : await readBody(
             request,
-            jobFiles
-              ? 51 * 1024 * 1024
-              : upload
-                ? 10 * 1024 * 1024 + 65536
-                : path.includes("/openings") || path.endsWith("/phase2/batches")
-                  ? 512 * 1024
-                  : 65536,
+            upload
+              ? 10 * 1024 * 1024 + 65536
+              : path.includes("/phase2/jds") || path.endsWith("/phase2/batches") || path.endsWith("/ats/question-sets")
+                ? 512 * 1024
+                : 65536,
           );
     const upstream = await (options.fetcher ?? fetch)(target, {
       method: request.method,
@@ -299,14 +192,7 @@ export async function forwardRecruitmentRequest(
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(
-        path.includes("/authoring/") || path.endsWith("/ats/question-sets/import")
-          ? 180000
-          : upload ||
-              jobFiles ||
-              applicationReview ||
-              openingSave
-            ? 60000
-            : 15000,
+        path.endsWith("/ats/question-sets/import") || path.endsWith("/ats/insights/briefing") ? 180000 : upload ? 60000 : 15000,
       ),
     });
     if (upstream.status === 204)
@@ -326,31 +212,6 @@ export async function forwardRecruitmentRequest(
       return new Response(upstream.body, { status: upstream.status, headers: mediaHeaders });
     }
     if (!upstream.headers.get("content-type")?.includes("application/json")) {
-      const mime = upstream.headers.get("content-type")?.split(";")[0];
-      const extensions: Record<string, string> = {
-        "application/pdf": "pdf",
-        "application/msword": "doc",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
-          "docx",
-      };
-      if (
-        request.method === "GET" &&
-        path.endsWith("/file") &&
-        upstream.ok &&
-        mime &&
-        extensions[mime]
-      ) {
-        const bytes = await readBody(upstream, 10 * 1024 * 1024);
-        return new Response(bytes, {
-          status: 200,
-          headers: {
-            "Content-Type": mime,
-            "Content-Disposition": `attachment; filename="cv.${extensions[mime]}"`,
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "no-store",
-          },
-        });
-      }
       return error(
         "API_UNAVAILABLE",
         "The backend returned an unexpected response.",
@@ -360,22 +221,6 @@ export async function forwardRecruitmentRequest(
     const responseHeaders: Record<string, string> = {
       "Cache-Control": "no-store",
     };
-    if (
-      process.env.NODE_ENV === "development" &&
-      path === "/dashboard-bootstrap"
-    ) {
-      const timings = upstream.headers
-        .get("Server-Timing")
-        ?.split(",")
-        .map((value) => value.trim())
-        .filter((value) =>
-          /^(auth_checkout|authentication|memberships|candidate_checkout|candidates|total);dur=\d+(?:\.\d+)?$/.test(
-            value,
-          ),
-        );
-      if (timings?.length)
-        responseHeaders["Server-Timing"] = timings.join(", ");
-    }
     return Response.json(await upstream.json(), {
       status: upstream.status,
       headers: responseHeaders,

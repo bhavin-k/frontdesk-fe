@@ -106,9 +106,11 @@ export type PipelineRow = {
 type PipelinePage = Paged<PipelineRow> & {
   counts: Record<string, number>;
   openings: { id: string; title: string }[];
+  candidate?: { id: string; name: string } | null;
 };
 type Application = PipelineRow & {
   interview_ready?: boolean;
+  interview_at?: string | null;
   mail_test_mode?: boolean;
   ai_calls_enabled?: boolean;
   screening_starts_at?: string | null;
@@ -118,17 +120,17 @@ type Application = PipelineRow & {
   information_pending?: string[];
   information_answers?: Record<string, string>;
   events: { id: string; occurred_at: string; reason: string | null;
-    after_data: { action?: string; decision?: string; starts_at?: string; direction?: "inbound" | "outbound"; subject?: string; from?: string; to?: string } }[];
+    after_data: { action?: string; decision?: string; starts_at?: string; interview_at?: string; direction?: "inbound" | "outbound"; subject?: string; from?: string; to?: string } }[];
 };
 
 const pipelinePath = "/dashboard/pipeline";
-export const screeningPath = pipelinePath + "/screening/";
+export const screeningPath = "/dashboard/screening/";
 const screeningTime = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short",
   hour: "numeric", minute: "numeric", timeZoneName: "short",
 });
 const eventLabel: Record<string, string> = {
-  interview: "Moved to human interview", reject: "Application rejected", log_call: "Human call logged",
+  interview: "Moved to human interview", reschedule_interview: "Human interview rescheduled", reject: "Application rejected", log_call: "Human call logged",
   accept: "Shortlisted", rejected: "Match rejected",
   pause: "Automation paused", resume: "Automation resumed", reschedule: "Reschedule requested",
   reply: "Candidate replied", sent: "Email sent", queued: "Email queued",
@@ -183,11 +185,21 @@ export function Pipeline({ screeningReview = false, openingId }: {
       actions={!screeningReview && <Button variant="outline" render={<Link href={workspacePath} />}>
         <FileUp size={16} /> Upload
       </Button>} />}
+    {candidate && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <Users size={18} className="shrink-0 text-primary" />
+        <div><p className="text-xs text-muted-foreground">Candidate filter</p>
+          <p className="font-semibold">{result.data?.candidate?.name ?? (result.isPending ? "Loading candidate…" : "Selected candidate")}</p></div>
+      </div>
+      <Button size="sm" variant="outline" onClick={() => { setSelection([]); controls.change({ candidate: "" }); }}>
+        <XCircle size={15} /> Clear filter
+      </Button>
+    </div>}
     {!screeningReview && <section className="space-y-2.5 rounded-xl border bg-card p-3.5 sm:p-4" aria-label="Hiring stages">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h2 className="font-semibold">Hiring stages</h2><p className="text-sm text-muted-foreground">Select a stage to filter applicants.</p></div>
         <Button size="sm" variant={step ? "outline" : "secondary"} aria-pressed={!step}
-          onClick={() => controls.change({ step: "", interview_ready: "" })}>All applicants {result.data ? Object.values(result.data.counts).reduce((a, b) => a + b, 0) : "—"}</Button>
+          onClick={() => controls.change({ step: "", interview_ready: "" })}>{candidate ? "All applications" : "All applicants"} {result.data ? Object.values(result.data.counts).reduce((a, b) => a + b, 0) : "—"}</Button>
       </div>
       <HiringStageFlow selected={step} counts={result.data?.counts} includeClosed
         onSelect={value => controls.change({ step: step === value ? "" : value, interview_ready: "" })} />
@@ -204,48 +216,55 @@ export function Pipeline({ screeningReview = false, openingId }: {
           Ready for interview
         </Button>}
       {opening && !openingId && <Button variant="ghost" render={<Link href={"/dashboard/question-studio?opening=" + opening} />}>Question bank</Button>}
+      {openingId && <Button nativeButton={false} variant="outline" render={<Link href={workspacePath + "?kind=cv"} />}><FileUp size={15} /> Upload CVs</Button>}
       {selection.length > 0 && <Button loading={sending} onClick={() => void sendSelected()}>Send {selection.length} selected invites</Button>}
     </div>
     {sendSummary && <p role="status" className="text-sm">{sendSummary}</p>}
     {result.isPending && <TableCardSkeleton />}
     {result.error && <ErrorNotice error={result.error} retry={() => void result.refetch()} />}
     {result.data && (result.data.items.length ? <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="flex items-center justify-between border-b bg-muted/20 px-4 py-3"><h2 className="text-sm font-semibold">Applicants</h2><span className="text-xs text-muted-foreground">{result.data.total} results</span></div>
-      <ul className="divide-y">
-        {result.data.items.map((row) => {
-          const pair = workspacePath + "/matches/" + row.resume_revision_id + "/" + row.job_revision_id;
-          const href = screeningReview && row.screening_id ? screeningPath + row.screening_id
-            : row.application ? pipelinePath + "/" + row.id : pair;
-          return <li key={row.id + row.job_revision_id} className="grid items-center gap-3 p-4 hover:bg-muted/20 sm:grid-cols-[auto_minmax(0,1.6fr)_minmax(0,1fr)_auto]">
-            <div className="flex items-center gap-2">
-            {!screeningReview && row.step === "shortlisted" && !row.screening_id && (!row.attention || row.attention === "Publish the question bank") &&
-              <input type="checkbox" aria-label={"Select " + row.name + " for screening invitation"}
-                disabled={sending || (selection.length >= 100 && !selection.includes(row.id))}
-                checked={selection.includes(row.id)} onChange={(event) => {
-                  const checked = event.target.checked;
-                  setSelection((current) => checked ? [...current, row.id] : current.filter((item) => item !== row.id));
-                }} />}
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-sm font-semibold text-foreground">{row.name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</span>
-            </div>
-            <div className="min-w-40 flex-1">
-              <Link href={withReturn(href, controls.here)} className="font-semibold hover:underline">{row.name}</Link>
-              <p className="text-sm text-muted-foreground">{row.title}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Updated {displayTime(row.updated_at)}</p>
-            </div>
-            <div className="space-y-1.5 text-sm">
-              <StageBadge step={row.step} />
-              <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                {row.match_score != null && <span>CV match <strong className="text-foreground">{Number(row.match_score).toFixed(0)}%</strong></span>}
-                {row.screening_score != null && <span>Screening <strong className="text-foreground">{Number(row.screening_score).toFixed(0)}%</strong></span>}
-              </div>
-              {row.attention && <p className="font-medium text-amber-600 dark:text-amber-400">{row.attention}</p>}
-            </div>
-            <Button size="sm" variant="outline" render={<Link href={withReturn(href, controls.here)} />}>
-              {screeningReview ? "Review screening" : row.application ? "Open application" : "Review match"}<ArrowUpRight size={15} aria-hidden="true" />
-            </Button>
-          </li>;
-        })}
-      </ul>
+      <div className="flex items-center justify-between border-b bg-muted/20 px-4 py-3"><h2 className="text-sm font-semibold">{candidate ? "Applications" : "Applicants"}</h2><span className="text-xs text-muted-foreground">{result.data.total} results</span></div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[46rem] text-left text-sm">
+          <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground"><tr>
+            <th scope="col" className="w-12 px-3 py-3"><span className="sr-only">Select</span></th>
+            <th scope="col" className="px-3 py-3">Candidate</th>
+            <th scope="col" className="px-3 py-3">CV match</th>
+            <th scope="col" className="px-3 py-3">Stage</th>
+            <th scope="col" className="px-3 py-3">Screening</th>
+            <th scope="col" className="px-3 py-3">Updated</th>
+            <th scope="col" className="px-3 py-3"><span className="sr-only">Actions</span></th>
+          </tr></thead>
+          <tbody className="divide-y">{result.data.items.map((row) => {
+            const pair = workspacePath + "/matches/" + row.resume_revision_id + "/" + row.job_revision_id;
+            const href = screeningReview && row.screening_id ? screeningPath + row.screening_id
+              : row.application ? pipelinePath + "/" + row.id : pair;
+            return <tr key={row.id + row.job_revision_id} className="hover:bg-muted/20">
+              <td className="px-3 py-3 text-center">
+                {!screeningReview && row.step === "shortlisted" && !row.screening_id && (!row.attention || row.attention === "Publish the question bank") &&
+                  <input type="checkbox" aria-label={"Select " + row.name + " for screening invitation"}
+                    disabled={sending || (selection.length >= 100 && !selection.includes(row.id))}
+                    checked={selection.includes(row.id)} onChange={(event) => {
+                      const checked = event.target.checked;
+                      setSelection((current) => checked ? [...current, row.id] : current.filter((item) => item !== row.id));
+                    }} />}
+              </td>
+              <td className="min-w-44 px-3 py-3">
+                <div className="flex items-center gap-2.5"><span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">{row.name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</span>
+                  <div className="min-w-0"><Link href={withReturn(href, controls.here)} className="font-semibold hover:underline">{row.name}</Link>
+                    {!openingId && <p className="text-xs text-muted-foreground">{row.title}</p>}</div></div>
+              </td>
+              <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums">{row.match_score == null ? "—" : <Link href={withReturn(pair, controls.here)} className={cn("rounded-md bg-muted px-2 py-1 hover:underline", Number(row.match_score) > 75 && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300")}>{Number(row.match_score).toFixed(0)}%</Link>}</td>
+              <td className="px-3 py-3"><StageBadge step={row.step} />{row.attention && <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">{row.attention}</p>}</td>
+              <td className="whitespace-nowrap px-3 py-3 font-semibold tabular-nums">{row.screening_score == null ? "—" : row.screening_id ? <Link className="hover:underline" href={withReturn(screeningPath + row.screening_id, controls.here)}>{Number(row.screening_score).toFixed(0)}%</Link> : Number(row.screening_score).toFixed(0) + "%"}</td>
+              <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">{displayTime(row.updated_at)}</td>
+              <td className="whitespace-nowrap px-3 py-3 text-right"><Button nativeButton={false} size="sm" variant="outline" render={<Link href={withReturn(href, controls.here)} />}>
+                {screeningReview ? "Review screening" : row.application ? "Open application" : "Review match"}<ArrowUpRight size={15} aria-hidden="true" />
+              </Button></td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>
       <Pagination total={result.data.total} page={controls.page} size={controls.size}
         onPage={(page) => controls.change({ page: String(page) })} />
     </div> : <EmptyState title={screeningReview ? "No completed screenings" : "No applicants in this view"}
@@ -258,27 +277,34 @@ export function ApplicationPage({ id }: { id: string }) {
   const controls = useListControls();
   const { base } = useBusiness();
   const result = useResource<Application>("/ats/applications/" + id, { poll: true });
-  const [action, setAction] = useState<"interview" | "reject" | "log_call" | "pause" | "resume" | "reschedule">();
+  const [action, setAction] = useState<"interview" | "reschedule_interview" | "reject" | "log_call" | "pause" | "resume" | "reschedule">();
   const [note, setNote] = useState("");
+  const [interviewAt, setInterviewAt] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<Error>();
   const [notice, setNotice] = useState("");
   const row = result.data;
   const fieldsPending = row?.information_pending ?? [];
   const answers = Object.entries(row?.information_answers ?? {});
+  const interviewAction = action === "interview" || action === "reschedule_interview";
   const replaceTest = row?.mail_test_mode === false
     && row.screening_status === "invited" && row.invite_status === "captured";
 
   async function save() {
-    if (!action || !base || !note.trim()) return;
+    if (!action || !base || !note.trim() || (interviewAction && !interviewAt)) return;
     setSaving(true);
     setError(undefined);
     try {
       await api(base + "/ats/applications/" + id + "/actions", {
-        method: "POST", body: JSON.stringify({ action, note, request_id: crypto.randomUUID() }),
+        method: "POST", body: JSON.stringify({
+          action, note, request_id: crypto.randomUUID(),
+          interview_at: interviewAction ? new Date(interviewAt + ":00+05:30").toISOString() : undefined,
+        }),
       });
+      if (action === "reschedule_interview") setNotice("Interview updated. Confirmation email queued.");
       setAction(undefined);
       setNote("");
+      setInterviewAt("");
       await result.refetch();
     } catch (cause) {
       setError(cause as Error);
@@ -331,6 +357,11 @@ export function ApplicationPage({ id }: { id: string }) {
       </div>} />
       <section className="space-y-4 rounded-xl border bg-card p-5">
         <HiringStageFlow selected={row.step} includeClosed={row.step === "closed"} />
+        {row.step === "interview" && row.interview_at && <div className="flex items-center gap-3 rounded-lg border border-teal-500/30 bg-teal-500/5 p-4">
+          <CalendarClock className="size-5 text-teal-600 dark:text-teal-400" />
+          <div><p className="text-xs text-muted-foreground">Scheduled human interview</p>
+            <time className="text-sm font-medium" dateTime={row.interview_at}>{screeningTime.format(new Date(row.interview_at))}</time></div>
+        </div>}
         {row.interview_score !== null && <section className="grid gap-3 rounded-xl bg-muted/40 p-4 sm:grid-cols-3">
           <div><p className="text-sm text-muted-foreground">Screening</p><strong>{Number(row.screening_score).toFixed(2)}%</strong></div>
           <div><p className="text-sm text-muted-foreground">CV technical depth</p><strong>{Number(row.cv_depth_score).toFixed(2)}%</strong></div>
@@ -398,15 +429,25 @@ export function ApplicationPage({ id }: { id: string }) {
             <Button variant="outline" onClick={() => setAction("reschedule")}>Reschedule</Button>}
           <Button variant="outline" onClick={() => setAction("log_call")}><PhoneCall size={16} /> Log human call</Button>
           {row.step !== "interview" && <Button variant="outline" onClick={() => setAction("interview")}>Move to human interview</Button>}
+          {row.step === "interview" && <Button variant="outline" onClick={() => setAction("reschedule_interview")}><CalendarClock size={16} /> Reschedule interview</Button>}
           <Button variant="outline" onClick={() => setAction("reject")}>Reject application</Button>
         </div>}
         {action && <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-          <label className="block text-sm font-medium">{action === "log_call" ? "Call notes" : "Reason for this decision"}
+          {interviewAction && <label className="block text-sm font-medium">{action === "reschedule_interview" ? "New interview date and time (IST)" : "Interview date and time (IST)"}
+            <input type="datetime-local" required value={interviewAt} onChange={(event) => setInterviewAt(event.target.value)}
+              className="mt-2 block h-10 w-full max-w-sm rounded-md border bg-background px-3 text-sm" />
+          </label>}
+          <label className="block text-sm font-medium">{action === "log_call" ? "Call notes" : interviewAction ? "Note to the candidate (meeting link, location or instructions)" : "Reason for this decision"}
             <Textarea className="mt-2" required maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
+          {action === "interview" && <p className="text-sm text-muted-foreground">The interview invitation will be emailed to the candidate.</p>}
+          {action === "reschedule_interview" && <p className="text-sm text-muted-foreground">The updated interview time will be emailed in the existing conversation.</p>}
+          {action === "reject" && ["screening_review", "interview"].includes(row.step) && <p className="text-sm text-muted-foreground">A polite rejection email will be queued. Your decision notes stay internal.</p>}
           {error && <ErrorNotice error={error} />}
           <div className="flex gap-2">
-            <Button type="submit" loading={saving} disabled={!note.trim()}>Save</Button>
+            <Button type="submit" loading={saving} disabled={!note.trim() || (interviewAction && !interviewAt)}>
+              {action === "reschedule_interview" ? "Reschedule & notify" : action === "interview" ? "Schedule & send invitation" : action === "reject" && ["screening_review", "interview"].includes(row.step) ? "Reject & notify" : "Save"}
+            </Button>
             <Button variant="outline" type="button" disabled={saving} onClick={() => { setAction(undefined); setError(undefined); }}>Cancel</Button>
           </div>
         </form>}
@@ -431,6 +472,7 @@ export function ApplicationPage({ id }: { id: string }) {
                 {event.after_data.subject && <p className="mt-1 break-words font-medium text-foreground">{event.after_data.subject}</p>}
               </div>}
               {event.after_data.starts_at && <p className="text-sm text-muted-foreground">Screening time <time dateTime={event.after_data.starts_at}>{screeningTime.format(new Date(event.after_data.starts_at))}</time></p>}
+              {event.after_data.interview_at && <p className="text-sm text-muted-foreground">Interview time <time dateTime={event.after_data.interview_at}>{screeningTime.format(new Date(event.after_data.interview_at))}</time></p>}
               {event.reason && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{event.reason}</p>}
             </div>
           </li>;

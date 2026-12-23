@@ -49,7 +49,7 @@ export function WorkspaceSwitcher() {
               )}
             </div>
             <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-              <span className="truncate font-medium">
+              <span className="truncate font-medium" title={state.business?.name}>
                 {state.business?.name ?? t("workspace.choose")}
               </span>
               <span className="truncate text-xs text-muted-foreground">

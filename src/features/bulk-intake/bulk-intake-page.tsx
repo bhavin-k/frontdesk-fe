@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, ClipboardCheck, FileText, UploadCloud, Users } from "lucide-react";
+import { ArrowUpRight, ClipboardCheck, FileText, Mail, UploadCloud, Users } from "lucide-react";
 import { api, displayTime } from "@/features/recruitment/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,12 +14,12 @@ import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
 import { Pagination, useListControls } from "./list-controls";
 import { ResultRowsSkeleton } from "./loading-skeletons";
 import { ProgressCard } from "./progress-card";
-import type { Batch, IntakeKind, Paged } from "./types";
-import { matchQueue, usePhase2Summary, useRefreshPhase2, workspacePath } from "./workspace";
+import { scoreBands, type Batch, type IntakeKind, type Paged, type WorkspaceSummary } from "./types";
+import { matchQueue, useEmailApplications, usePhase2Summary, useRefreshPhase2, workspacePath } from "./workspace";
 
 const maxFiles = 30;
 const maxBytes = 10 * 1024 * 1024;
-type RecentBatch = { id: string; kind: IntakeKind; file_count: number; occurred_at: string };
+type RecentBatch = { id: string; kind: IntakeKind; file_count: number; occurred_at: string; source?: string };
 
 export async function uploadRow(base: string, batchId: string, rowId: string, file: File) {
   const form = new FormData();
@@ -39,19 +39,24 @@ export function BulkIntakePage() {
     <IntakeMetrics />
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
       <IntakeForm key={kind + (opening ?? "")} kind={kind} opening={opening} />
-      <RecentBatches />
+      <div className="space-y-5">
+        <RecentBatches />
+        <EmailApplications />
+      </div>
     </div>
   </section>;
 }
 
 function IntakeMetrics() {
-  const summary = usePhase2Summary();
+  const summary = usePhase2Summary(true);
   const counts = summary.data;
-  return <div className="grid gap-3 sm:grid-cols-3">
+  const aboveThreshold = matchQueue(undefined, undefined, "history") + "&score_band=75-100";
+  return <div className="space-y-3">
+    <div className="grid gap-3 sm:grid-cols-3">
     {[
-      { label: "JD drafts", count: counts?.jd_drafts, href: workspacePath + "/jds?status=draft", Icon: FileText },
-      { label: "CVs to confirm", count: counts?.cv_confirmations, href: workspacePath + "/cvs?status=identity_review", Icon: Users },
-      { label: "Matches ready for HR", count: counts?.ready_for_hr, href: matchQueue(), Icon: ClipboardCheck },
+      { label: "Total JDs", count: counts?.total_jds, href: "/dashboard/openings", Icon: FileText },
+      { label: "Total CVs", count: counts?.total_cvs, href: "/dashboard/candidates", Icon: Users },
+      { label: "CVs above 75%", count: counts?.cvs_above_threshold, href: aboveThreshold, Icon: ClipboardCheck },
     ].map(({ label, count, href, Icon }) => <Link key={label} href={href}
       className="group flex items-start gap-3 rounded-xl border bg-card p-4 hover:border-primary focus-visible:outline-2 focus-visible:outline-primary">
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon size={17} aria-hidden="true" /></span>
@@ -64,7 +69,52 @@ function IntakeMetrics() {
       </div>
       <ArrowUpRight size={15} className="text-muted-foreground group-hover:text-primary" aria-hidden="true" />
     </Link>)}
+    </div>
+    {summary.error && <ErrorNotice error={summary.error} retry={() => void summary.refetch()} />}
+    {summary.isPending ? <Skeleton className="h-48 rounded-xl" /> : counts && <MatchDistribution counts={counts} />}
   </div>;
+}
+
+function MatchDistribution({ counts }: { counts: WorkspaceSummary }) {
+  const bands = scoreBands.map(([id, label]) => ({ id, label, count: counts.score_bands?.[id] ?? 0 }));
+  const highest = Math.max(1, ...bands.map(band => band.count));
+  const interval = Math.max(1, Math.ceil(highest / 3));
+  const max = interval * 3;
+  return <section className="rounded-xl border bg-card p-4 sm:p-5">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 className="font-semibold">Match score distribution</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">Highest current match per CV · select a range to view matches</p>
+      </div>
+      <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium tabular-nums">{bands.reduce((sum, band) => sum + band.count, 0)} scored CVs</span>
+    </div>
+    <div className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-2">
+      <div className="flex h-28 flex-col justify-between text-right text-[11px] leading-none tabular-nums text-muted-foreground" aria-label="Number of CVs">
+        {[max, interval * 2, interval, 0].map(tick => <span key={tick}>{tick}</span>)}
+      </div>
+      <div className="relative grid h-28 grid-cols-4 items-end gap-2 sm:gap-8">
+        <div className="pointer-events-none absolute inset-0 flex flex-col justify-between" aria-hidden="true">
+          {[0, 1, 2, 3].map(line => <div key={line} className="border-t border-dashed border-border" />)}
+        </div>
+        {bands.map((band, index) => <Link key={band.id}
+          href={matchQueue(undefined, undefined, "history") + "&score_band=" + band.id}
+          title={`${band.label} · ${band.count} CVs`}
+          aria-label={`View ${band.count} CVs with match scores ${band.label}`}
+          className="group relative flex h-full flex-col items-center justify-end rounded-md focus-visible:outline-2 focus-visible:outline-ring">
+          <div className="relative flex w-full max-w-28 items-center justify-center rounded-t-md transition-colors"
+            style={{ height: Math.max(2, band.count / max * 100) + "%" }}
+            aria-hidden="true">
+            <span className={`absolute inset-0 rounded-t-md ${["bg-slate-400/65 group-hover:bg-slate-400", "bg-sky-500/55 group-hover:bg-sky-500", "bg-amber-500/65 group-hover:bg-amber-500", "bg-emerald-500/75 group-hover:bg-emerald-500"][index]}`} />
+            <span className="absolute -top-5 text-xs font-semibold tabular-nums text-foreground">{band.count}</span>
+          </div>
+        </Link>)}
+      </div>
+      <span className="mt-2 text-right text-[10px] text-muted-foreground">CVs</span>
+      <div className="mt-2 grid grid-cols-4 gap-2 text-center text-[11px] font-medium text-muted-foreground sm:gap-8">
+        {bands.map(band => <span key={band.id}>{band.label}</span>)}
+      </div>
+    </div>
+  </section>;
 }
 
 function IntakeForm({ kind, opening }: { kind: IntakeKind; opening: string | null }) {
@@ -190,7 +240,7 @@ function IntakeForm({ kind, opening }: { kind: IntakeKind; opening: string | nul
 
 function RecentBatches() {
   const controls = useListControls();
-  const batches = useResource<Paged<RecentBatch>>("/phase2/batches?" + controls.query());
+  const batches = useResource<Paged<RecentBatch>>("/phase2/batches?" + controls.query(), { poll: 15000 });
   return <section className="overflow-hidden rounded-xl border bg-card">
     <div className="border-b px-4 py-3"><h2 className="font-semibold">Recent batches</h2></div>
     {batches.isPending && <ResultRowsSkeleton label="Loading recent batches" columns={2} rows={3} />}
@@ -199,7 +249,7 @@ function RecentBatches() {
       {batches.data.items.map((batch) => <li key={batch.id}>
         <Link className="flex items-center gap-3 p-4 hover:bg-muted/40" href={workspacePath + "/" + batch.id}>
           <FileText size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="min-w-0 flex-1"><strong className="block text-sm">{batch.kind === "cv" ? "CV batch" : "JD batch"}</strong>
+          <span className="min-w-0 flex-1"><strong className="block text-sm">{batch.source === "email" ? "Email CV intake" : batch.kind === "cv" ? "CV batch" : "JD batch"}</strong>
             <time dateTime={batch.occurred_at} className="text-xs text-muted-foreground">{displayTime(batch.occurred_at)}</time></span>
           <span className="text-sm text-muted-foreground">{batch.file_count} {batch.file_count === 1 ? "file" : "files"}</span>
           <ArrowUpRight size={15} className="text-muted-foreground" aria-hidden="true" />
@@ -208,5 +258,27 @@ function RecentBatches() {
     </ul> : <p className="p-4 text-sm text-muted-foreground">Your uploaded batches will appear here.</p>)}
     {!!batches.data?.total && <Pagination total={batches.data.total} page={controls.page} size={controls.size}
       onPage={(page) => controls.change({ page: String(page) })} />}
+  </section>;
+}
+
+function EmailApplications() {
+  const emails = useEmailApplications();
+  return <section className="overflow-hidden rounded-xl border bg-card">
+    <div className="flex items-center gap-2 border-b px-4 py-3"><Mail size={17} /><h2 className="font-semibold">Email applications</h2></div>
+    {emails.isPending && <ResultRowsSkeleton label="Loading email applications" columns={2} rows={2} />}
+    {emails.error && <div className="p-4"><ErrorNotice error={emails.error} retry={() => void emails.refetch()} /></div>}
+    {emails.data && (emails.data.items.length ? <ul className="divide-y">
+      {emails.data.items.map((email) => <li key={email.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="min-w-0 flex-1">
+          <strong className="block break-words text-sm">{email.subject || "Application email"}</strong>
+          <div className="break-all text-xs text-muted-foreground">{email.from_address}</div>
+          <time className="text-xs text-muted-foreground" dateTime={email.received_at}>{displayTime(email.received_at)}</time>
+        </div>
+        {email.batch_id ? <Link className="text-sm font-medium hover:underline" href={workspacePath + "/" + email.batch_id}>View batch</Link>
+          : <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            {email.intent === "suspicious" ? "Suspicious instructions" : email.intent === "uncertain" ? "Needs review" : "CV missing"}
+          </span>}
+      </li>)}
+    </ul> : <p className="p-4 text-sm text-muted-foreground">New applications from connected recruiting inboxes will appear here.</p>)}
   </section>;
 }

@@ -1,0 +1,10 @@
+# Files that can run code on a developer machine or in CI need an owner's review.
+/.github/ @bhavin-k
+/.githooks/ @bhavin-k
+/tools/ @bhavin-k
+/package.json @bhavin-k
+/postcss.config.mjs @bhavin-k
+/next.config.* @bhavin-k
+/compose.yml @bhavin-k
+/Dockerfile @bhavin-k
+/.gitignore @bhavin-k

@@ -62,11 +62,12 @@ function FileRow({ file, batch, refresh }: { file: BatchFile; batch: string; ref
   const { base } = useBusiness();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error>();
-  const details = file.opening_id ? "/dashboard/openings/" + file.opening_id + "?view=uploaded"
+  const details = file.duplicate_revision_id ? "/dashboard/candidates/" + file.duplicate_revision_id + "?view=uploaded"
+    : file.opening_id ? "/dashboard/openings/" + file.opening_id + "?view=uploaded"
     : file.revision_id && file.status !== "identity_review"
       ? "/dashboard/candidates/" + file.revision_id + "?view=uploaded" : workspacePath + "/files/" + file.id;
-  const canOpen = !["awaiting_upload", "queued", "deleted"].includes(file.status);
-  const label = file.status === "identity_review" ? "Confirm CV" : file.opening_id ? "Open JD" : "Open file";
+  const canOpen = file.has_asset !== false && !["awaiting_upload", "queued", "deleted"].includes(file.status);
+  const label = file.duplicate_revision_id ? "Open existing candidate" : file.status === "identity_review" ? "Confirm CV" : file.opening_id ? "Open JD" : "Open file";
 
   async function execute(action: () => Promise<unknown>) {
     setBusy(true);

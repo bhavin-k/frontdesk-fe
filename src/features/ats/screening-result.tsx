@@ -10,6 +10,8 @@ import { useBusiness } from "@/features/dashboard/business-context";
 import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
 import { cn } from "@/lib/utils";
 import { api } from "@/features/recruitment/api";
+import { AudioTimeline, CallActivity, CallMetrics, audioTime, type CallEvent, type CallTrace } from "./screening-timeline";
+import { Input } from "@/components/ui/input";
 
 type Score = number | string | null;
 type Evidence = { attempt_id: string; sequence_no: number; quote?: string };
@@ -24,8 +26,9 @@ type Summary = {
 type Word = { index: number; start_ms: number; end_ms: number };
 type Turn = { sequence_no: number; speaker: "candidate" | "agent"; turn_text: string;
   interrupted: boolean; playback_words: Word[] | null; approximate_start_ms: number | null };
-type Transcript = { turns: Turn[]; audio_available: boolean; timing_status: string };
+type Transcript = { turns: Turn[]; audio_available: boolean; timing_status: string; trace?: CallTrace; timeline_events?: CallEvent[]; answered_at?: string | null };
 type Cue = { turn: number; word: number; start: number; end: number };
+type CallTab = "transcript" | "activity" | "metrics";
 const resultPath = "/ats/screenings/";
 const scoreText = (value: Score) => value === null ? "Pending" : Number(value).toFixed(2) + "%";
 const captionTime = (milliseconds: number) => new Date(milliseconds).toISOString().slice(11, 23);
@@ -41,10 +44,6 @@ function revealTranscriptTurn(container: HTMLDivElement | null, sequence: number
   }
 }
 
-const audioTime = (seconds: number) => {
-  const whole = Math.max(0, Math.floor(seconds || 0));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-};
 const outcomeLabels: Record<string, string> = {
   completed: "Call completed", pending: "Grading in progress", failed: "Needs review",
   awaiting_rebooking: "Call missed", declined: "Candidate declined",
@@ -67,11 +66,13 @@ export function ScreeningResult({ id }: { id: string }) {
   const controls = useListControls();
   const [target, setTarget] = useState<Evidence>();
   const [chosen, setChosen] = useState<string>();
+  const [tab, setTab] = useState<CallTab>("transcript");
+  const [search, setSearch] = useState("");
   const result = useResource<Summary>(resultPath + id, { poll: (data) => data?.grading_status === "pending" });
   const data = result.data;
   const attempt = chosen ?? data?.attempts.find((item) => item.audio_available)?.id ?? data?.attempts[0]?.id;
   return <section className="space-y-5">
-    <BackLink fallback="/dashboard/review?view=screenings" label="Back to review" />
+    <BackLink fallback="/dashboard/screening" label="Back to screening" />
     {result.isPending && <TableCardSkeleton />}
     {result.error && <ErrorNotice error={result.error} retry={() => void result.refetch()} />}
     {data && <>
@@ -84,8 +85,8 @@ export function ScreeningResult({ id }: { id: string }) {
             <p className="mt-1 text-xl font-semibold tabular-nums">{scoreText(value)}</p>
           </div>)}
       </div>
-      <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.2fr]">
-        <section className="space-y-4 rounded-xl border bg-card p-5">
+      <div className="flex flex-col gap-5">
+        <section className="order-2 space-y-4 rounded-xl border bg-card p-5">
           <div>
             <h2 className="font-semibold">Screening summary</h2>
             <p className="mt-1 text-sm text-muted-foreground">{outcomeLabels[data.status] ?? "Screening in progress"}
@@ -103,13 +104,16 @@ export function ScreeningResult({ id }: { id: string }) {
               className="flex w-full items-center gap-2 rounded-lg border bg-muted/20 px-2.5 py-2 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" type="button" onClick={() => {
                 setChosen(evidence.attempt_id);
                 setTarget({ ...evidence });
+                setTab("transcript");
+                setSearch("");
+                document.getElementById("screening-call")?.scrollIntoView({ block: "start" });
               }}><span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 font-semibold text-primary">{index + 1}</span>
                 <span className="line-clamp-2 flex-1 break-words">{evidence.quote?.slice(0, 160) || `Answer at turn ${evidence.sequence_no}`}</span>
                 <ArrowUpRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
               </button>)}</div>}
           </article>)}
         </section>
-        <section className="min-w-0 space-y-4 rounded-xl border bg-card p-5" aria-label="Call transcript">
+        <section id="screening-call" className="order-1 min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5" aria-label="Call transcript">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">Call transcript</h2>
             {data.attempts.length > 1 && <label className="flex items-center gap-2 text-sm">Call attempt
@@ -119,7 +123,8 @@ export function ScreeningResult({ id }: { id: string }) {
               </select>
             </label>}
           </div>
-          {attempt ? <Playback key={attempt} id={id} attempt={attempt} target={target?.sequence_no} targetEvent={target} />
+          {attempt ? <Playback key={attempt} id={id} attempt={attempt} target={target?.sequence_no} targetEvent={target}
+            tab={tab} setTab={setTab} search={search} setSearch={setSearch} />
             : <p className="text-sm text-muted-foreground">The transcript will appear after the call.</p>}
         </section>
       </div>
@@ -127,10 +132,13 @@ export function ScreeningResult({ id }: { id: string }) {
   </section>;
 }
 
-function Playback({ id, attempt, target, targetEvent }: {
-  id: string; attempt: string; target?: number; targetEvent?: Evidence;
+function Playback({ id, attempt, target, targetEvent, tab, setTab, search, setSearch }: {
+  id: string; attempt: string; target?: number; targetEvent?: Evidence; tab: CallTab;
+  setTab: (value: CallTab) => void; search: string; setSearch: (value: string) => void;
 }) {
-  const { base } = useBusiness();
+  const { base, business } = useBusiness();
+  const canViewDiagnostics = business?.role === "admin";
+  const visibleTab = canViewDiagnostics ? tab : "transcript";
   const path = resultPath + id + "/attempts/" + attempt;
   const query = useResource<Transcript>(path, {
     poll: (data) => data?.timing_status === "queued" || data?.timing_status === "leased",
@@ -220,8 +228,8 @@ function Playback({ id, attempt, target, targetEvent }: {
   }, [cues, timestamps, hasAudio]);
 
   useEffect(() => {
-    if (follow && activeTurn !== undefined) revealTranscriptTurn(transcript.current, activeTurn);
-  }, [activeTurn, follow]);
+    if (follow && !search && tab === "transcript" && activeTurn !== undefined) revealTranscriptTurn(transcript.current, activeTurn);
+  }, [activeTurn, follow, search, tab]);
 
   useEffect(() => {
     if (target === undefined || !targetEvent || query.isPending) return;
@@ -235,6 +243,7 @@ function Playback({ id, attempt, target, targetEvent }: {
 
   if (query.isPending) return <TableCardSkeleton />;
   if (query.error) return <ErrorNotice error={query.error} retry={() => void query.refetch()} />;
+  const trace = query.data?.trace?.live ?? query.data?.trace;
   return <div className="space-y-4">
     {hasAudio ? <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
       <audio ref={player} preload="metadata" aria-label="Screening call recording"
@@ -249,19 +258,13 @@ function Playback({ id, attempt, target, targetEvent }: {
         <track kind="captions" srcLang="en" label="Call transcript" src={captions} />
       </audio>
       <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><AudioLines size={16} /> Call recording</div>
-      <div className="relative h-9 overflow-hidden rounded-lg border bg-background" aria-hidden="true">
-        {duration > 0 && timestamps.map((turn, index) => {
-          const next = timestamps[index + 1]?.start ?? duration;
-          const width = Math.max(0.25, (Math.min(next, duration) - turn.start) / duration * 100);
-          return <span key={turn.sequence_no} className={cn("absolute inset-y-1 rounded-sm opacity-80", turn.speaker === "candidate" ? "bg-sky-400/70" : "bg-violet-400/70")}
-            style={{ left: `${Math.min(100, turn.start / duration * 100)}%`, width: `${width}%` }} />;
-        })}
-        <div className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `${duration > 0 ? current / duration * 100 : 0}%` }} />
-      </div>
+      <AudioTimeline path={path} duration={duration} current={current} trace={canViewDiagnostics ? trace : { events: query.data?.timeline_events }}
+        answeredAt={query.data?.answered_at} onSeek={seconds => { setFollow(true); seek(seconds); }} />
       <input aria-label="Seek recording" className="h-2 w-full cursor-pointer accent-primary" type="range" min={0} max={duration || 1} step={0.1}
         disabled={!duration || audioError} value={Math.min(current, duration || 1)} onChange={event => { setFollow(true); seek(Number(event.target.value)); }} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" render={<a href={"/api/recruitment" + base + path + "/audio"} download="screening.wav" aria-label="Download audio" />}>Download audio</Button>
           <Button size="icon" variant="outline" aria-label="Back 10 seconds" disabled={audioError} onClick={() => seek(current - 10)}><RotateCcw size={17} /><span className="sr-only">10 seconds</span></Button>
           <Button size="icon" aria-label={playing ? "Pause recording" : "Play recording"} disabled={audioError} onClick={() => void togglePlay()}>
             {playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}
@@ -287,10 +290,19 @@ function Playback({ id, attempt, target, targetEvent }: {
         </div> : <p className="text-xs text-muted-foreground">Word-synced transcript · click any timed message or word</p>}
       {retryError && <ErrorNotice error={retryError} />}
     </div> : <p className="text-sm text-muted-foreground">Audio is unavailable for this attempt.</p>}
+    {canViewDiagnostics && <div className="flex flex-wrap items-center gap-2 border-b pb-2" aria-label="Call views">
+      {([["transcript", "Transcript"], ["activity", "Call activity"], ["metrics", "Metrics"]] as const).map(([value, name]) =>
+        <Button key={value} size="sm" variant={value === tab ? "default" : "ghost"} aria-pressed={value === tab} onClick={() => setTab(value)}>{name}</Button>)}
+    </div>}
+    {visibleTab === "activity" && <CallActivity trace={trace} answeredAt={query.data?.answered_at} onSeek={hasAudio ? seek : undefined} />}
+    {visibleTab === "metrics" && <CallMetrics trace={trace} />}
+    <div className={cn("space-y-3", visibleTab !== "transcript" && "hidden")}>
+    <Input type="search" aria-label="Search transcript" className="max-w-md" placeholder="Search transcript" value={search} onChange={event => setSearch(event.target.value)} />
     <div ref={transcript} aria-label="Transcript messages" onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}
       className="max-h-[37rem] space-y-4 overflow-y-auto overscroll-y-contain px-1 py-2">
       {!turns.length && <p className="text-sm text-muted-foreground">This attempt has no transcript.</p>}
-      {turns.map(turn => {
+      {search && !turns.some(turn => turn.turn_text.toLowerCase().includes(search.toLowerCase())) && <p className="text-sm text-muted-foreground">No messages match your search.</p>}
+      {turns.filter(turn => !search || turn.turn_text.toLowerCase().includes(search.toLowerCase())).map(turn => {
         const candidate = turn.speaker === "candidate";
         const Speaker = candidate ? UserRound : Bot;
         const selected = activeTurn === turn.sequence_no;
@@ -315,6 +327,7 @@ function Playback({ id, attempt, target, targetEvent }: {
           </div>
         </article>;
       })}
+    </div>
     </div>
   </div>;
 }

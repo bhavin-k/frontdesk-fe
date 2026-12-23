@@ -20,20 +20,34 @@ type Block =
   | { kind: "ul"; items: string[] };
 type Section = { title: string; blocks: Block[] };
 
-const LISTY = /required|good to have|nice to have|offer|fits you|responsibilit|work on|benefit|qualif|skills|sell/i;
+const LISTY = /requirement|required|preferred|good to have|nice to have|offer|fits you|responsibilit|work on|benefit|qualif|skills/i;
+const SECTION_TITLE = /^(?:about (?:the role|us|the company)|job (?:description|summary|overview)|role (?:overview|summary)|(?:key |job |core )?responsibilities|(?:minimum |preferred |required |technical |essential )?(?:requirements|qualifications|skills|experience)|what (?:you will do|you bring|we offer)|benefits|compensation|education|how to apply|nice to have|good to have)$/i;
 const isCaps = (line: string) =>
   line.length > 2 && line.length < 70 && /[A-Z]/.test(line) && line === line.toUpperCase() && !/[.!?]$/.test(line);
 const titleCase = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
 export function parseJobDescription(raw: string): Section[] {
   const sections: Section[] = [{ title: "", blocks: [] }];
-  const blocks = raw.replace(/\r/g, "").split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  // PDF extraction often puts headings next to the previous paragraph without blank lines.
+  const blocks = raw.replace(/\r/g, "").split("\n").reduce<string[]>((result, value) => {
+    const line = value.trim();
+    const heading = line.replace(/:$/, "");
+    if (!line || /^#{1,3}\s+/.test(line) || SECTION_TITLE.test(heading) || (isCaps(heading) && heading.includes(" "))) {
+      result.push(line, "");
+    } else {
+      const last = result.length - 1;
+      if (last < 0) result.push(line);
+      else result[last] += (result[last] ? "\n" : "") + line;
+    }
+    return result;
+  }, []).map((block) => block.trim()).filter(Boolean);
   for (const block of blocks) {
     const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
     const first = lines[0];
     const md = /^#{1,3}\s+(.+)$/.exec(first);
-    if (md || (lines.length === 1 && isCaps(first))) {
-      sections.push({ title: md ? md[1] : titleCase(first), blocks: [] });
+    const heading = first.replace(/:$/, "");
+    if (md || (lines.length === 1 && (SECTION_TITLE.test(heading) || (isCaps(heading) && heading.includes(" "))))) {
+      sections.push({ title: md ? md[1] : isCaps(heading) ? titleCase(heading) : heading, blocks: [] });
       lines.shift();
       if (!lines.length) continue;
     }
@@ -50,7 +64,7 @@ export function parseJobDescription(raw: string): Section[] {
       const last = current.blocks[current.blocks.length - 1];
       if (sub) current.blocks.push({ kind: "sub", text: sub[1] });
       else if (fact && !listy) current.blocks.push({ kind: "fact", label: fact[1], text: fact[2] });
-      else if (listy && text.length <= 260) {
+      else if (/^[-*•]\s+/.test(line) || (listy && text.length <= 260)) {
         if (last?.kind === "ul") last.items.push(text);
         else current.blocks.push({ kind: "ul", items: [text] });
       } else current.blocks.push({ kind: "p", text });

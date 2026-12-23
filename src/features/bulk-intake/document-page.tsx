@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { BriefcaseBusiness, Clock3, FileText, UsersRound, Pencil, ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Pipeline } from "@/features/ats/pipeline";
 import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
 import { JobDescription } from "@/features/dashboard/job-description";
-import { intlLocale } from "@/lib/locale";
+import { formatExperience, intlLocale } from "@/lib/locale";
 import { DocumentActions } from "./document-actions";
 import { CandidateDetailsEditor } from "./candidate-details";
 import { activeFiles, DocumentStatus } from "./document-status";
@@ -17,6 +18,7 @@ import { IdentityForm, JDForm } from "./document-forms";
 import { BackLink, useListControls } from "./list-controls";
 import { DocumentDetailSkeleton } from "./loading-skeletons";
 import { OpeningMetrics } from "./opening-metrics";
+import { OpeningStatusAction } from "./opening-status-action";
 import type { Citation, CVDetails, DocumentFacts, FileDetails, JobDetails } from "./types";
 import { activeRuns, matchQueue, RunStatus, workspacePath } from "./workspace";
 
@@ -45,6 +47,8 @@ export function JobPage({ opening }: { opening: string }) {
       || data.match_run && activeRuns.has(data.match_run.status)) ? 3000 : false,
   });
   const current = job.data;
+  const closed = current?.opening_status === "closed";
+  const editable = Boolean(current && !current.archived && !closed);
   const applicants = useResource<{ counts: Record<string, number> }>("/ats/pipeline?limit=1&opening=" + opening, {
     enabled: Boolean(current && !current.archived),
     poll: 15000,
@@ -53,21 +57,27 @@ export function JobPage({ opening }: { opening: string }) {
   const publishing = publicationInProgress.has(publication?.status ?? "");
   const description = current?.pages.map((page) => page.text).filter(Boolean).join("\n\n");
   const requestedTab = controls.params.get("tab");
-  const tab = current?.archived ? "role" : requestedTab === "candidates" || requestedTab === "requirements" ? requestedTab : "role";
+  const tab = current?.archived ? "role" : requestedTab === "role" || requestedTab === "candidates" || (requestedTab === "requirements" && editable) ? requestedTab : current?.published ? "candidates" : "role";
   return <div className="space-y-4">
     <BackLink fallback="/dashboard/openings" label="Back to openings" />
     {job.error && <ErrorNotice error={job.error} retrying={job.isFetching} retry={() => void job.refetch()} />}
     {job.isPending && <DocumentDetailSkeleton label="Loading job description" />}
     {current && <>
-      <PageIntro title={current.title} description="Job opening"
-        actions={<div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" render={<Link href={"/dashboard/pipeline?opening=" + current.id} />}>View pipeline</Button>
-          <Button variant="outline" render={<Link href={"/dashboard/question-studio?opening=" + current.id} />}>Set up screening questions</Button>
-          {!current.archived && <Button variant="outline" render={<Link href={workspacePath + "?kind=jd&opening=" + current.id} />}>Replace JD</Button>}
-          <DocumentStatus status={current.archived ? "archived" : publishing ? "publishing" : current.published ? "published" : "draft"} />
-          {!current.archived && <DocumentActions id={current.id} kind="jd" name={current.title} />}
-        </div>} />
-      {Boolean(current.conflicts?.length) && <div className="rounded-xl border border-amber-600/40 p-4 text-sm" role="status">
+      <section className="space-y-3 rounded-2xl border bg-card p-4 md:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3"><div className="mt-0.5 rounded-xl bg-muted p-3 text-muted-foreground"><BriefcaseBusiness size={22} /></div><div className="min-w-0"><div className="mb-2 flex flex-wrap items-center gap-2"><DocumentStatus status={current.archived ? "archived" : closed ? "closed" : publishing ? "publishing" : current.published ? "open" : "pending_publication"} /><span className="text-xs text-muted-foreground">Job opening</span></div><h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1></div></div>
+          <div className="flex flex-wrap items-center gap-2"><OpeningStatusAction job={current} />{editable && <Button variant="outline" onClick={() => controls.change({ tab: "requirements" })}><Pencil size={15} /> Edit job</Button>}{!current.archived && <DocumentActions id={current.id} kind="jd" name={current.title} />}</div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground"><span className="flex items-center gap-1.5"><Clock3 size={15} /> {current.facts.minimum_months == null ? "Experience not specified" : formatExperience(current.facts.minimum_months) + " minimum experience"}</span><span className="flex items-center gap-1.5"><FileText size={15} /> {current.file_id ? "Job description attached" : "Written job description"}</span></div>
+        {Boolean(current.facts.skills.length) && <div className="flex flex-wrap gap-1.5">{current.facts.skills.slice(0, 6).map((skill, index) => <span key={skill + index} className="rounded-md border bg-muted/30 px-2 py-1 text-xs font-medium text-muted-foreground">{skill}</span>)}</div>}
+        {!current.archived && <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+          <Button nativeButton={false} render={<Link href={matchQueue(current.revision_id)} />}>View CV matches <ArrowUpRight size={14} /></Button>
+          {editable && <Button nativeButton={false} variant="outline" render={<Link href={"/dashboard/question-studio?opening=" + current.id} />}>Question bank</Button>}
+          {editable && <Button nativeButton={false} variant="outline" render={<Link href={workspacePath + "?kind=jd&opening=" + current.id} />}>Replace JD</Button>}
+          <Button nativeButton={false} variant="ghost" render={<Link href={"/dashboard/pipeline?opening=" + current.id} />}>Full pipeline <ArrowUpRight size={14} /></Button>
+        </div>}
+      </section>
+      {editable && Boolean(current.conflicts?.length) && <div className="rounded-xl border border-amber-600/40 p-4 text-sm" role="status">
         <p className="font-semibold">Check the job requirements</p>
         {current.conflicts?.map((conflict) => <p key={conflict}>{conflict}</p>)}
         <Button size="sm" variant="outline" className="mt-2" onClick={() => controls.change({ tab: "requirements" })}>Edit requirements</Button>
@@ -78,14 +88,12 @@ export function JobPage({ opening }: { opening: string }) {
           ? t("phase2.codes." + publication.last_error_code, { defaultValue: "Indexing failed. Publish again to retry." })
           : "Indexing failed. Publish again to retry."}
       </p>}
-      <OpeningMetrics counts={applicants.data?.counts} overview />
+      {!current.archived && tab !== "candidates" && <OpeningMetrics counts={applicants.data?.counts} overview />}
       <Tabs value={tab} onValueChange={(value) => controls.change({ tab: value })} className="gap-5">
-        <TabsList variant="line" className="h-auto w-full justify-start gap-1 overflow-x-auto border-b pb-0">
-          <TabsTrigger value="role" className="flex-none">Role & details</TabsTrigger>
-          {!current.archived && <>
-            <TabsTrigger value="candidates" className="flex-none">Candidates</TabsTrigger>
-            <TabsTrigger value="requirements" className="flex-none">Edit requirements</TabsTrigger>
-          </>}
+        <TabsList className="h-auto max-w-full justify-start overflow-x-auto">
+          {!current.archived && <TabsTrigger value="candidates" className="flex-none"><UsersRound size={15} /> Candidates</TabsTrigger>}
+          <TabsTrigger value="role" className="flex-none"><FileText size={15} /> Role overview</TabsTrigger>
+          {editable && <TabsTrigger value="requirements" className="flex-none"><Pencil size={15} /> Edit requirements</TabsTrigger>}
         </TabsList>
         <TabsContent value="role">
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -93,11 +101,11 @@ export function JobPage({ opening }: { opening: string }) {
               <section className={section}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="font-semibold">About the role</h2>
-                  {!current.archived && <Button size="sm" variant="outline"
+                  {editable && <Button size="sm" variant="outline"
                     onClick={() => controls.change({ tab: "requirements" })}>Edit job</Button>}
                 </div>
                 <JobDescription key={current.revision_id} text={current.opening_form?.description || description || current.facts.summary} />
-                {current.opening_form?.description && description && <JobDescription text={description} />}
+                {current.opening_form?.description && description && current.opening_form.description.trim() !== description.trim() && <JobDescription text={description} />}
                 {current.additional_details && <div className="space-y-2 border-t pt-4">
                   <h3 className="text-sm font-semibold">Additional details</h3>
                   <p className="whitespace-pre-wrap text-sm">{current.additional_details}</p>
@@ -121,7 +129,7 @@ export function JobPage({ opening }: { opening: string }) {
                   {([["Minimum experience", current.facts.minimum_months], ["Relevant experience", current.facts.relevant_months]] as const).map(([label, months]) =>
                     <div key={label}>
                       <dt className="text-sm text-muted-foreground">{label}</dt>
-                      <dd className="mt-1 text-sm font-medium">{months == null ? "Not specified" : `${months} months`}</dd>
+                      <dd className="mt-1 text-sm font-medium">{formatExperience(months, "Not specified")}</dd>
                     </div>)}
                 </dl>
               </section>
@@ -134,13 +142,13 @@ export function JobPage({ opening }: { opening: string }) {
           <TabsContent value="candidates">
             <Pipeline key={current.id} openingId={current.id} />
           </TabsContent>
-          <TabsContent value="requirements">
+          {editable && <TabsContent value="requirements">
             <div className={current.file_id ? layout : "max-w-3xl"}>
               <JDForm key={current.revision_id} job={current} indexing={publishing} reload={job.refetch} />
               {current.file_id && <EvidenceViewer file={current.file_id} count={current.pages.length} page={page}
                 savedPages={current.pages} onPage={setPage} title="Source document" />}
             </div>
-          </TabsContent>
+          </TabsContent>}
         </>}
       </Tabs>
     </>}
@@ -186,7 +194,7 @@ export function CandidateCVPage({ revision }: { revision: string }) {
       data.match_run && activeRuns.has(data.match_run.status)) ? 3000 : false,
   });
   return <div className="space-y-4">
-    <BackLink fallback={workspacePath + "/cvs"} label="Back to candidate CVs" />
+    <BackLink fallback="/dashboard/candidates" label="Back to candidates" />
     {cv.error && <ErrorNotice error={cv.error} retrying={cv.isFetching} retry={() => void cv.refetch()} />}
     {cv.isPending && <DocumentDetailSkeleton label="Loading candidate CV" />}
     {cv.data && <CVContent file={cv.data} />}
@@ -200,8 +208,15 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
   if (!facts) return null;
   const experience = file.experience;
   const notes = "candidate_notes" in file ? file.candidate_notes : null;
-  const documentedMonths = experience && (experience.months > 0 || !experience.dates_incomplete)
-    ? t("phase2.documentedMonths", { count: experience.months })
+  const supplied = file.candidate_note_answers ?? {};
+  const preferences = ([
+    ["Notice period / availability", supplied.notice_period],
+    ["Expected compensation", supplied.expected_salary],
+    ["Willingness to relocate", supplied.relocation],
+    ["Work-mode preference", supplied.work_mode],
+  ] as const).filter(([, value]) => Boolean(value));
+  const documentedExperience = experience && (experience.months > 0 || !experience.dates_incomplete)
+    ? formatExperience(experience.months)
     : t("phase2.experienceUnavailable");
   function select(citation: Citation) {
     setView({ page: citation.page, citation });
@@ -210,6 +225,7 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
   return <>
     <PageIntro title={facts.name || file.name || facts.title} description={facts.title}
       actions={<div className="flex flex-wrap items-center gap-2">
+        {file.email_source && <span className="rounded-full border px-3 py-1 text-xs font-medium">{file.email_source.body_only ? "Email profile · no CV attached" : "Email application"}</span>}
         {file.status && <DocumentStatus status={file.status} />}
         {"candidate_id" in file && <Button variant="outline" render={<Link href={"/dashboard/pipeline?candidate=" + file.candidate_id} />}>View applications</Button>}
         {file.revision_id && <Button variant="outline" render={<Link href={matchQueue(undefined, file.revision_id, "history")} />}>View matches</Button>}
@@ -239,12 +255,14 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
           <dl className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-lg border bg-muted/25 p-3 sm:col-span-2">
               <dt className="text-xs font-medium text-muted-foreground">{file.hr_details?.total_months != null ? "HR-confirmed experience" : t("phase2.documentedExperience")}</dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums">{file.hr_details?.total_months != null ? `${file.hr_details.total_months} months` : documentedMonths}</dd>
+              <dd className="mt-1 text-lg font-semibold tabular-nums">{file.hr_details?.total_months != null ? formatExperience(file.hr_details.total_months) : documentedExperience}</dd>
               {file.hr_details?.total_months == null && experience?.dates_incomplete && <dd className="mt-1 text-xs text-muted-foreground">
                 {t("phase2.employmentDatesIncomplete")}
               </dd>}
             </div>
-            {[["Email", facts.email], ["Phone", file.phone_e164]].map(([label, value]) =>
+            {[["Primary email", facts.email || file.email_source?.sender], ["Phone", file.phone_e164],
+              ["City", file.city ?? file.hr_details?.current_city ?? facts.current_city], ["State", file.state ?? file.hr_details?.current_state ?? facts.current_state],
+              ...(file.secondary_email ? [["CV email", file.secondary_email]] : [])].map(([label, value]) =>
               <div key={label} className="min-w-0 rounded-lg border bg-muted/25 p-3">
                 <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
                 <dd className="mt-1 break-words text-sm font-medium">{value || "Unavailable"}</dd>
@@ -252,6 +270,15 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
           </dl>
           {facts.summary && <p className="whitespace-pre-wrap text-sm">{facts.summary}</p>}
         </section>
+        {preferences.length > 0 && <section className={section}>
+          <h2 className="font-semibold">Details supplied by candidate</h2>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {preferences.map(([label, value]) => <div key={label} className="rounded-lg border bg-muted/25 p-3">
+              <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+              <dd className="mt-1 text-sm font-medium">{value}</dd>
+            </div>)}
+          </dl>
+        </section>}
         {!!facts.employment?.length && <section className={section}>
           <h2 className="font-semibold">{t("phase2.employmentHistory")}</h2>
           {facts.employment.map((entry, index) => <div key={index} className="space-y-2 rounded-lg border p-3 text-sm">
@@ -266,7 +293,7 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
             <EvidenceLink citation={entry.evidence} onSelect={() => select(entry.evidence)} />
           </div>)}
         </section>}
-        {notes && <section className={section}>
+        {notes && !file.email_source?.body_only && <section className={section}>
           <h2 className="font-semibold">Candidate notes</h2>
           <p className="whitespace-pre-wrap text-sm">{notes}</p>
         </section>}
@@ -282,7 +309,8 @@ function CVContent({ file }: { file: FileDetails | CVDetails }) {
         </section>}
       </div>
       <EvidenceViewer file={file.id} count={file.page_count} page={view.page} citation={view.citation}
-        onPage={(page) => setView({ page })} savedPages={"pages" in file ? file.pages : undefined} magnify />
+        onPage={(page) => setView({ page })} savedPages={"pages" in file ? file.pages : undefined}
+        title={file.email_source?.body_only ? "Original email" : undefined} magnify />
     </div>
   </>;
 }

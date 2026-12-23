@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import { ArrowUpRight, BookOpenCheck, Clock, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useBusiness } from "@/features/dashboard/business-context";
-import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
+import { EmptyState, ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
+import { TableCardSkeleton } from "@/components/loading-skeletons";
+import { BackLink, Pagination, SearchBox, useListControls } from "@/features/bulk-intake/list-controls";
 import { api } from "@/features/recruitment/api";
 import { ScreeningInformation } from "./screening-information";
 
@@ -20,10 +23,14 @@ type Question = {
   allow_follow_up: boolean;
   source?: { page: number; quote: string } | null;
 };
+type Bank = { id: string; name: string; question_count: number; version: number; duration_minutes: number;
+  openings: { id: string; title: string; status: string }[] };
+type BankDetail = Omit<Bank, "question_count"> & { questions: Question[]; archived_at: string | null };
 type QuestionSets = {
   assigned: string | null;
   information_fields?: string[];
-  items: { id: string; name: string; question_count: number }[];
+  items: Bank[];
+  total: number;
 };
 const endpoint = "/ats/question-sets";
 const selectStyle = "h-9 rounded-md border bg-background px-2 text-sm";
@@ -33,22 +40,77 @@ const blankQuestion = (): Question => ({
 });
 
 export function ScreeningQuestions() {
+  const params = useSearchParams();
+  const opening = params.get("opening");
+  const edit = params.get("edit");
+  const detail = useResource<BankDetail>(endpoint + "/" + edit, { enabled: Boolean(edit) });
+  if (edit) {
+    if (detail.isPending) return <TableCardSkeleton />;
+    if (detail.error) return <ErrorNotice error={detail.error} retry={() => void detail.refetch()} />;
+    if (detail.data) return <QuestionEditor key={detail.data.id} opening={opening} initial={detail.data} />;
+  }
+  if (opening || params.get("new")) return <QuestionEditor key={opening ?? "new"} opening={opening} />;
+  return <QuestionBankLibrary />;
+}
+
+function QuestionBankLibrary() {
+  const controls = useListControls();
+  const search = controls.params.get("q") ?? "";
+  const query = controls.query();
+  if (search) query.set("q", search);
+  const sets = useResource<QuestionSets>(endpoint + "?" + query);
+  return <section className="space-y-5">
+    <PageIntro title="Question bank" description="Manage reusable screening questions, scoring rubrics and the job openings using them."
+      actions={<Button render={<Link href="/dashboard/question-studio?new=true" />}><Plus size={16} /> Create question bank</Button>} />
+    <div className="flex flex-wrap items-center gap-3">
+      <SearchBox label="Search banks or job openings" value={search} onChange={q => controls.change({ q })} />
+      {sets.data && <span className="text-sm text-muted-foreground">{sets.data.total} question banks</span>}
+    </div>
+    {sets.isPending && <TableCardSkeleton />}
+    {sets.error && <ErrorNotice error={sets.error} retry={() => void sets.refetch()} />}
+    {sets.data && <>
+      {sets.data.items.length ? <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+        {sets.data.items.map(bank => <li key={bank.id} className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5">
+          <div className="flex items-start gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><BookOpenCheck size={20} /></div>
+            <div className="min-w-0 flex-1"><Link href={"/dashboard/question-studio?edit=" + bank.id}
+              className="block break-words font-semibold hover:underline">{bank.name}</Link>
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                <span>Version {bank.version}</span><span>{bank.question_count} questions</span>
+                <span className="flex items-center gap-1"><Clock size={13} /> {bank.duration_minutes} min</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex-1 border-t pt-3">
+            <p className="mb-2 text-xs font-medium text-muted-foreground">Mapped job openings</p>
+            {bank.openings.length ? <ul className="flex flex-wrap gap-1.5">{bank.openings.map(job =>
+              <li key={job.id}><Link href={"/dashboard/openings/" + job.id + "?view=uploaded"} className="inline-flex items-center gap-1 rounded-md border bg-muted/30 px-2 py-1 text-xs font-medium hover:underline">{job.title}<ArrowUpRight size={12} /></Link></li>)}</ul>
+              : <p className="text-sm text-muted-foreground">Available for assignment</p>}
+          </div>
+          <Button variant="outline" render={<Link href={"/dashboard/question-studio?edit=" + bank.id} />}>Edit question bank <ArrowUpRight size={14} /></Button>
+        </li>)}
+      </ul> : <EmptyState icon={<BookOpenCheck />} title="No question banks found" description="Create a bank of questions and rubrics to use in screening." />}
+      <Pagination total={sets.data.total} page={controls.page} size={controls.size} onPage={page => controls.change({ page: String(page) })} />
+    </>}
+  </section>;
+}
+
+function QuestionEditor({ opening, initial }: { opening: string | null; initial?: BankDetail }) {
   const { t } = useTranslation("recruitment");
-  const opening = useSearchParams().get("opening");
   const router = useRouter();
   const openings = useResource<{ openings: { id: string; title: string }[] }>("/ats/pipeline?limit=1");
-  const [duration, setDuration] = useState(10);
+  const [duration, setDuration] = useState(initial?.duration_minutes ?? 10);
   const { base, business } = useBusiness();
   const sets = useResource<QuestionSets>(endpoint + (opening ? "?opening=" + encodeURIComponent(opening) : ""));
   const [mode, setMode] = useState<"manual" | "paste" | "import">("manual");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File>();
-  const [name, setName] = useState("");
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [name, setName] = useState(initial?.name ?? "");
+  const [questions, setQuestions] = useState<Question[]>(initial?.questions ?? []);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<Error>();
   const [notice, setNotice] = useState("");
-  const canWrite = Boolean(base && business?.role !== "viewer");
+  const canWrite = Boolean(base && business?.role !== "viewer" && !initial?.archived_at);
   const valid = name.trim() && questions.length && questions.every((question) =>
     question.prompt_text.trim() && question.rubric.every((item) => item.description.trim() && item.points > 0));
 
@@ -74,27 +136,37 @@ export function ScreeningQuestions() {
   }
 
   return <section className="space-y-5">
-    <PageIntro title="Question bank" description="Prepare and publish the questions for a job opening."
+    <BackLink fallback="/dashboard/question-studio" label="Back to question banks" />
+    <PageIntro title={initial ? "Edit question bank" : opening ? "Screening questions" : "Create question bank"} description={initial ? "Changes publish a new version for future screenings." : "Prepare and publish questions and rubrics for AI screening."}
       actions={opening && <Button variant="outline" render={<Link href={"/dashboard/openings/" + opening + "?view=uploaded"} />}>Back to opening</Button>} />
+    {initial?.archived_at && <p className="rounded-lg border bg-muted p-4 text-sm">This version has been replaced. Open the current bank from the library.</p>}
+    {initial && <div className="rounded-lg border bg-card p-4 text-sm">
+      <p className="font-medium">Currently mapped openings</p>
+      <p className="mt-1 text-muted-foreground">{initial.openings.map(job => job.title).join(", ") || "Available for assignment"}</p>
+    </div>}
+    {!initial && <>
     <label className="block max-w-md space-y-2 text-sm font-medium">Job opening
       <select className={selectStyle + " block w-full"} value={opening ?? ""} disabled={working}
         onChange={(event) => router.replace("/dashboard/question-studio" +
-          (event.target.value ? "?opening=" + encodeURIComponent(event.target.value) : ""))}>
-        <option value="">Select an opening</option>
+          (event.target.value ? "?opening=" + encodeURIComponent(event.target.value) : "?new=true"))}>
+        <option value="">No opening (reusable bank)</option>
         {opening && !openings.data?.openings.some((item) => item.id === opening) &&
           <option value={opening}>Selected opening</option>}
         {openings.data?.openings.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
       </select>
     </label>
+    {openings.data && openings.data.openings.length === 0 && <p role="status" className="max-w-xl text-sm text-muted-foreground">
+      Create or upload a <Link href="/dashboard/openings" className="font-medium underline">job opening</Link> to assign this question bank. You can also save it for later.
+    </p>}
     {opening && base && canWrite && sets.data && <ScreeningInformation key={opening} base={base}
       opening={opening} selected={sets.data.information_fields ?? []} refresh={() => sets.refetch()} />}
-    <section className="space-y-3 rounded-xl border bg-card p-5">
+    {opening && <section className="space-y-3 rounded-xl border bg-card p-5">
       <h2 className="font-semibold">Published question sets</h2>
       {sets.isPending && <p role="status" className="text-sm text-muted-foreground">Loading question sets…</p>}
       {sets.error && <ErrorNotice error={sets.error} retry={() => void sets.refetch()} />}
       {sets.data?.items.length ? <ul className="divide-y">{sets.data.items.map((item) => <li key={item.id}
         className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
-        <span><strong>{item.name}</strong> · {item.question_count} questions</span>
+        <Link href={"/dashboard/question-studio?edit=" + item.id} className="hover:underline"><strong>{item.name}</strong> · {item.question_count} questions</Link>
         {sets.data?.assigned === item.id ? <span className="text-muted-foreground">Assigned to this opening</span>
           : opening && canWrite && <Button size="sm" variant="outline" disabled={working} onClick={() => void execute(async () => {
             await api(base + endpoint + "/" + item.id + "/assign", {
@@ -104,9 +176,11 @@ export function ScreeningQuestions() {
             setNotice("Question set assigned to the opening.");
           })}>Use for this opening</Button>}
       </li>)}</ul> : sets.data && <p className="text-sm text-muted-foreground">Publish a set to use it in screening.</p>}
-    </section>
-    {canWrite && opening && <section className="space-y-4 rounded-xl border bg-card p-5">
-      <h2 className="font-semibold">Create a question set</h2>
+    </section>}</>}
+    {(canWrite || Boolean(initial)) && <section className="space-y-4 rounded-xl border bg-card p-5">
+      <h2 className="font-semibold">{initial ? "Questions and scoring" : "Create a question set"}</h2>
+      {!canWrite && <p className="text-sm text-muted-foreground">This bank is read-only.</p>}
+      <fieldset disabled={!canWrite || working} className="space-y-4">
       <div className="flex flex-wrap gap-2" aria-label="How to add questions">
         {([["manual", "Add manually"], ["paste", "Paste text"], ["import", "Import Markdown, TXT, or PDF"]] as const).map(([key, label]) =>
           <Button size="sm" variant={mode === key ? "default" : "outline"} key={key} aria-pressed={mode === key}
@@ -134,7 +208,11 @@ export function ScreeningQuestions() {
         event.preventDefault();
         if (!valid) return;
         void execute(async () => {
-          await api(base + endpoint, { method: "POST", body: JSON.stringify({ name, opening_id: opening, questions, duration_minutes: duration }) });
+          await api(base + endpoint, { method: "POST", body: JSON.stringify({ name, opening_id: opening, replaces: initial?.id ?? null, questions, duration_minutes: duration }) });
+          if (initial || !opening) {
+            router.push("/dashboard/question-studio");
+            return;
+          }
           setName("");
           setQuestions([]);
           await sets.refetch();
@@ -186,9 +264,10 @@ export function ScreeningQuestions() {
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" disabled={working || questions.length >= 30}
             onClick={() => setQuestions((current) => [...current, blankQuestion()])}>Add question</Button>
-          <Button type="submit" loading={working} disabled={!valid}>Publish question set</Button>
+          <Button type="submit" loading={working} disabled={!valid || !canWrite}>{initial ? "Publish updated bank" : "Publish question set"}</Button>
         </div>
       </form>
+      </fieldset>
     </section>}
   </section>;
 }

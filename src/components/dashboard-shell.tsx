@@ -5,11 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Home,
-  BriefcaseBusiness,
-  Blocks,
-  Settings,
-  Files,
+  Archive, Blocks, BriefcaseBusiness, ClipboardCheck, ClipboardList, ChartColumnIncreasing, Files, Home, PhoneCall, Settings, UsersRound,
+  type LucideIcon,
 } from "lucide-react";
 import { DashboardToolbar } from "./dashboard-toolbar";
 import { FrontdeskMark } from "./frontdesk-mark";
@@ -35,23 +32,47 @@ import { BusinessBoundary, useBusiness } from "@/features/dashboard/business-con
 import { MatchNotifications, workspacePath } from "@/features/bulk-intake/workspace";
 import { Alert, AlertDescription } from "./ui/alert";
 
-const groups = [
+type NavigationItem = { key: string; path: string; Icon: LucideIcon; aliases?: string[]; hr?: boolean };
+type NavigationGroup = { name: string; items: NavigationItem[] };
+
+const groups: NavigationGroup[] = [
   {
-    name: "recruitment",
+    name: "hire",
     items: [
-      ["overview", "/dashboard", Home],
-      ["openings", "/dashboard/openings", BriefcaseBusiness],
-      ["uploads", workspacePath, Files],
-      ["pipeline", "/dashboard/pipeline", Blocks],
+      { key: "overview", path: "/dashboard", Icon: Home },
+      { key: "openings", path: "/dashboard/openings", Icon: BriefcaseBusiness, aliases: [workspacePath + "/jds"] },
+      { key: "review", path: "/dashboard/review", Icon: ClipboardCheck, aliases: [workspacePath + "/matches"], hr: true },
+      { key: "pipeline", path: "/dashboard/pipeline", Icon: Blocks },
+      { key: "screening", path: "/dashboard/screening", Icon: PhoneCall, aliases: ["/dashboard/pipeline/screening"], hr: true },
     ],
   },
   {
-    name: "workspace",
+    name: "talent",
     items: [
-      ["settings", "/dashboard/settings/business", Settings],
+      { key: "candidates", path: "/dashboard/candidates", Icon: UsersRound, aliases: [workspacePath + "/cvs"], hr: true },
+      { key: "bulkMatch", path: workspacePath, Icon: Files, hr: true },
+      { key: "archive", path: workspacePath + "/archive", Icon: Archive, hr: true },
     ],
   },
-] as const;
+  {
+    name: "insights",
+    items: [{ key: "analytics", path: "/dashboard/analytics", Icon: ChartColumnIncreasing, hr: true }],
+  },
+  {
+    name: "setup",
+    items: [
+      { key: "questions", path: "/dashboard/question-studio", Icon: ClipboardList, hr: true },
+      { key: "settings", path: "/dashboard/settings", Icon: Settings, aliases: ["/dashboard/integrations", "/dashboard/email"] },
+    ],
+  },
+];
+
+function activeNavigation(pathname: string) {
+  const candidates = groups.flatMap((group) => group.items.flatMap((item) =>
+    [item.path, ...(item.aliases ?? [])].map((path) => ({ group, item, path }))));
+  return candidates.filter(({ path }) => pathname === path || (path !== "/dashboard" && pathname.startsWith(path + "/")))
+    .sort((a, b) => b.path.length - a.path.length)[0] ?? { group: groups[0]!, item: groups[0]!.items[0]! };
+}
 
 function Navigation({
   user,
@@ -65,6 +86,7 @@ function Navigation({
   const { isMobile, setOpenMobile } = useSidebar();
   const { business } = useBusiness();
   const canBulkMatch = business !== null && business.role !== "viewer";
+  const { item: current } = activeNavigation(pathname);
   return (
     <Sidebar
       className="absolute inset-y-0 h-full"
@@ -85,29 +107,22 @@ function Navigation({
         <WorkspaceSwitcher />
       </SidebarHeader>
       <SidebarContent>
-        {groups.map((group) => (
-          <SidebarGroup key={group.name} className="px-3 group-data-[collapsible=icon]:px-0">
-            <SidebarGroupLabel>{t(`nav.${group.name}`)}</SidebarGroupLabel>
-            <SidebarMenu>
-              {group.items.filter(([key]) => key !== "uploads" || canBulkMatch).map(([key, path, Icon]) => (
+        {groups.map(({ name, items }) => (
+          <SidebarGroup key={name} className="px-3 group-data-[collapsible=icon]:px-0" aria-label={t(`nav.${name}`)}>
+            <SidebarGroupLabel>{t(`nav.${name}`)}</SidebarGroupLabel>
+            <SidebarMenu className="gap-1">
+              {items.filter((item) => !item.hr || canBulkMatch).map(({ key, path, Icon }) => (
                 <SidebarMenuItem key={key}>
                   <SidebarMenuButton
                     render={<Link href={path} />}
-                    isActive={
-                      path === "/dashboard"
-                        ? pathname === path
-                        : key === "settings"
-                          ? pathname.startsWith("/dashboard/settings")
-                          : pathname.startsWith(path)
-                    }
-                    aria-label={key === "uploads" ? "Bulk Match" : t(`nav.${key}`)}
-                    tooltip={key === "uploads" ? "Bulk Match" : t(`nav.${key}`)}
-                    onClick={() => {
-                      if (isMobile) setOpenMobile(false);
-                    }}
+                    isActive={current.key === key}
+                    aria-current={current.key === key ? "page" : undefined}
+                    aria-label={t(`nav.${key}`)}
+                    tooltip={t(`nav.${key}`)}
+                    onClick={() => { if (isMobile) setOpenMobile(false); }}
                   >
                     <Icon aria-hidden="true" />
-                    <span className="group-data-[collapsible=icon]:hidden">{key === "uploads" ? "Bulk Match" : t(`nav.${key}`)}</span>
+                    <span className="group-data-[collapsible=icon]:hidden">{t(`nav.${key}`)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -147,17 +162,7 @@ export function DashboardShell({
   const { t } = useTranslation();
   const pathname = usePathname();
   const scroll = useRef<HTMLElement>(null);
-  const navItems: ReadonlyArray<readonly [string, string, unknown]> =
-    groups.flatMap(
-      (group): ReadonlyArray<readonly [string, string, unknown]> => group.items,
-    );
-  const current = navItems.find(([key, path]) =>
-    path === "/dashboard"
-      ? pathname === path
-      : key === "settings"
-        ? pathname.startsWith("/dashboard/settings")
-        : pathname.startsWith(path),
-  );
+  const { group, item: current } = activeNavigation(pathname);
   useEffect(() => {
     scroll.current?.scrollTo({ top: 0, left: 0 });
   }, [pathname]);
@@ -172,7 +177,7 @@ export function DashboardShell({
       <SidebarProvider
         defaultOpen={sidebarOpen}
         className="relative min-h-0 flex-1 overflow-hidden"
-        style={{ "--sidebar-width": "16rem", "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
+        style={{ "--sidebar-width": "17rem", "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
       >
         <Navigation user={user} fakeMode={fakeMode} />
         <SidebarInset
@@ -181,12 +186,8 @@ export function DashboardShell({
         >
           <SiteHeader fixed scrollContainerRef={scroll} />
           <DashboardToolbar
-            current={current?.[0] ?? "overview"}
-            group={
-              groups.find((group) =>
-                group.items.some((item) => item[0] === current?.[0]),
-              )?.name ?? "recruitment"
-            }
+            current={current.key}
+            group={group.name}
           />
           <div
             id="dashboard-main-content"

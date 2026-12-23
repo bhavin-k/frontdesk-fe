@@ -8,6 +8,46 @@ const origin = "http://localhost:3100";
 const baseURL = "http://127.0.0.1:8000";
 
 describe("Phase 2 server bridge", () => {
+  it("forwards location filters, screening catalog, waveform, and bank detail", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ items: [] }));
+    const options = { token: "fixture-session", baseURL, origin, fetcher };
+    for (const [route, query] of [
+      ["phase2/cvs", "?city=Pune&state=Maharashtra&source=email"],
+      ["phase2/matches", "?mode=history&score_band=50-75"],
+      ["ats/screenings", "?status=completed&sort=score&direction=desc"],
+      [`ats/screenings/${batch}/attempts/${file}/waveform`, ""],
+      ["ats/question-sets", "?limit=20&offset=20&q=backend"],
+      [`ats/question-sets/${file}`, ""],
+    ]) {
+      const path = ["tenants", tenant, ...route.split("/")];
+      const request = new Request(origin + "/api/recruitment/" + path.join("/") + query);
+      expect((await forwardRecruitmentRequest(request, path, options)).status).toBe(200);
+      expect(String(fetcher.mock.calls.at(-1)?.[0])).toBe(baseURL + "/api/v1/" + path.join("/") + query);
+    }
+  });
+  it("forwards the missing details filter for the candidate catalog", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ items: [] }));
+    const options = { token: "fixture-session", baseURL, origin, fetcher };
+    const path = ["tenants", tenant, "phase2", "cvs"];
+    const request = new Request(origin + "/api/recruitment/" + path.join("/") + "?needs_details=true");
+    expect((await forwardRecruitmentRequest(request, path, options)).status).toBe(200);
+    expect(String(fetcher.mock.calls[0][0])).toBe(baseURL + "/api/v1/" + path.join("/") + "?needs_details=true");
+    const jdPath = ["tenants", tenant, "phase2", "jds"];
+    expect((await forwardRecruitmentRequest(request, jdPath, options)).status).toBe(400);
+  });
+
+  it("forwards the tenant's email intake list with authorization", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => Response.json({ items: [] }));
+    const path = ["tenants", tenant, "phase2", "email-intake"];
+    const response = await forwardRecruitmentRequest(
+      new Request(origin + "/api/recruitment/" + path.join("/")),
+      path, { token: "fixture-session", baseURL, origin, fetcher },
+    );
+    expect(response.status).toBe(200);
+    expect(String(fetcher.mock.calls[0][0])).toBe(baseURL + "/api/v1/" + path.join("/"));
+    expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("authorization")).toBe("Bearer fixture-session");
+  });
+
   it("forwards one authorized multipart upload and disables caching", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ files: [] }));
     const path = ["tenants", tenant, "phase2", "batches", batch, "files", file];
@@ -61,13 +101,14 @@ describe("Phase 2 server bridge", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it("forwards rematch, archive, and archive-only delete routes", async () => {
+  it("forwards rematch, opening status, archive, and archive-only delete routes", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ status: "queued" }));
     const options = { token: "fixture-session", baseURL, origin, fetcher };
     const root = ["tenants", tenant, "phase2"];
     const archived = [...root, "archive", "cv", file];
     for (const [method, path, body] of [
       ["POST", [...root, "cvs", file, "rematch"], JSON.stringify({ request_id: batch })],
+      ["PATCH", [...root, "jds", file, "status"], JSON.stringify({ revision_id: batch, status: "closed" })],
       ["POST", archived, "{}"],
       ["DELETE", archived, JSON.stringify({ confirmed: true, matches: 4, applications: 1 })],
     ] as const) {
@@ -76,7 +117,7 @@ describe("Phase 2 server bridge", () => {
       });
       expect((await forwardRecruitmentRequest(request, [...path], options)).status).toBe(200);
     }
-    const deletionOptions = fetcher.mock.calls[2][1];
+    const deletionOptions = fetcher.mock.calls[3][1];
     expect(new Headers(deletionOptions?.headers).get("content-type")).toBe("application/json");
     expect(await new Response(deletionOptions?.body).json()).toEqual({
       confirmed: true, matches: 4, applications: 1,
@@ -89,6 +130,6 @@ describe("Phase 2 server bridge", () => {
     const historyUrl = origin + "/api/recruitment/" + history.join("/") + "?mode=history&run=" + batch;
     expect((await forwardRecruitmentRequest(new Request(historyUrl), history, options)).status).toBe(200);
     expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("run=" + batch);
-    expect(fetcher).toHaveBeenCalledTimes(4);
+    expect(fetcher).toHaveBeenCalledTimes(5);
   });
 });

@@ -11,7 +11,7 @@ import { displayTime } from "@/features/recruitment/api";
 import { DocumentStatus } from "@/features/bulk-intake/document-status";
 import { Pagination, SelectFilter, useListControls, withReturn } from "@/features/bulk-intake/list-controls";
 import { ResultRowsSkeleton } from "@/features/bulk-intake/loading-skeletons";
-import type { Citation, Paged } from "@/features/bulk-intake/types";
+import { scoreBands, type Citation, type Paged } from "@/features/bulk-intake/types";
 import { activeRuns, isEmptyRematch, matchQueue, RunStatus, usePhase2Summary, workspacePath } from "@/features/bulk-intake/workspace";
 type EvidenceReview = {
   experience_checks: { kind: "total" | "relevant"; documented_months: number; required_months: number; accepted_months: number }[];
@@ -85,22 +85,24 @@ export function Phase2MatchQueue() {
   </section>;
 }
 
-export function MatchQueuePage({ unified = false }: { unified?: boolean }) {
+export function MatchQueuePage() {
   const { t } = useTranslation("dashboard");
   const controls = useListControls();
   const summary = usePhase2Summary();
   const jd = controls.params.get("jd");
   const cv = controls.params.get("cv");
   const runId = controls.params.get("run");
+  const scoreBand = scoreBands.find(([value]) => value === controls.params.get("score_band"));
   const selectedRun = summary.data?.runs.find((run) => run.id === runId);
   const showSaved = selectedRun?.kind === "cv" && selectedRun.revision_id === cv && isEmptyRematch(selectedRun);
-  const defaultMode = showSaved ? "history" : "pending";
+  const defaultMode = showSaved || scoreBand ? "history" : "pending";
   const mode = controls.params.get("mode") || defaultMode;
   const query = controls.query("score:desc");
   query.set("mode", mode);
   if (jd) query.set("jd", jd);
   if (cv) query.set("cv", cv);
   if (runId && !showSaved) query.set("run", runId);
+  if (mode === "history" && scoreBand) query.set("score_band", scoreBand[0]);
   const queue = useResource<Paged<Match>>("/phase2/matches?" + query, {
     enabled: !runId || !summary.isPending,
     poll: mode === "pending" || mode === "uncertain" || Boolean(cv || jd),
@@ -109,7 +111,7 @@ export function MatchQueuePage({ unified = false }: { unified?: boolean }) {
     ? run.kind === "cv" ? run.revision_id === cv : run.revision_id === jd
     : activeRuns.has(run.status));
   const viewDescription = mode === "history"
-    ? t("phase2.scoreHistoryHint")
+    ? scoreBand ? "Showing each CV's highest current match in the selected score range." : t("phase2.scoreHistoryHint")
     : mode === "uncertain"
       ? "Provide any missing information you know so Frontdesk can match again."
       : "Active pairs with a final grade above the review cutoff that are awaiting an HR decision.";
@@ -126,11 +128,9 @@ export function MatchQueuePage({ unified = false }: { unified?: boolean }) {
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Match queue views">
           {modes.map(([value, label]) => <Button key={value} size="sm" variant={mode === value ? "default" : "outline"}
-            aria-pressed={mode === value} onClick={() => controls.change({ mode: value === defaultMode ? "" : value })}>
+            aria-pressed={mode === value} onClick={() => controls.change({ mode: value, ...(value !== "history" ? { score_band: "" } : {}) })}>
             {label}{value === "pending" && !jd && !cv && summary.data && <span>{summary.data.ready_for_hr}</span>}
           </Button>)}
-          {unified && <Button size="sm" variant="outline" render={<Link href="/dashboard/review?view=screenings" />}>Screening results</Button>}
-          {unified && <Button size="sm" variant="ghost" render={<Link href="/dashboard/review?view=existing" />}>Earlier reviews</Button>}
         </div>
         <SelectFilter label="Sort by" value={controls.params.get("order") ?? "score:desc"}
           onChange={(order) => controls.change({ order })}>
@@ -139,7 +139,14 @@ export function MatchQueuePage({ unified = false }: { unified?: boolean }) {
         </SelectFilter>
       </div>
       <p className="px-4 pb-3 text-sm text-muted-foreground">{viewDescription}</p>
-      {mode === "uncertain" && <div className="px-4 pb-3"><Button size="sm" variant="outline" render={<Link href={workspacePath + "/cvs?needs_details=true"} />}>CVs with missing contact or experience</Button></div>}
+      {mode === "history" && <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
+        <SelectFilter label="Score range" value={scoreBand?.[0] ?? ""} onChange={value => controls.change({ score_band: value, mode: "history" })}>
+          <option value="">All scores</option>
+          {scoreBands.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </SelectFilter>
+        {scoreBand && <Button size="sm" variant="ghost" onClick={() => controls.change({ score_band: "" })}>Clear score range</Button>}
+      </div>}
+      {mode === "uncertain" && <div className="px-4 pb-3"><Button size="sm" variant="outline" render={<Link href="/dashboard/candidates?needs_details=true" />}>CVs with missing contact or experience</Button></div>}
       {queue.error && <div className="p-4"><ErrorNotice error={queue.error} retrying={queue.isFetching} retry={() => void queue.refetch()} /></div>}
       {queue.isPending && <ResultRowsSkeleton label="Loading matches" columns={5} />}
       {queue.data && (queue.data.items.length ? <div className="overflow-x-auto">

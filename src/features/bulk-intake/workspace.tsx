@@ -2,8 +2,8 @@
 
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Archive, ArrowUpRight, LoaderCircle, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -11,7 +11,7 @@ import { useBusiness } from "@/features/dashboard/business-context";
 import { ApiError, recruitmentQueryKey } from "@/features/recruitment/api";
 import { ErrorNotice, useResource } from "@/features/dashboard/ui";
 import { cn } from "@/lib/utils";
-import type { MatchRun, WorkspaceSummary } from "./types";
+import type { IncomingEmail, MatchRun, WorkspaceSummary } from "./types";
 
 export const workspacePath = "/dashboard/document-intake";
 const summaryPath = "/phase2/summary";
@@ -19,10 +19,6 @@ const activePollMs = 3000;
 const idlePollMs = 15000;
 const notificationWindowMs = 120_000;
 export const activeRuns = new Set(["queued", "retrying", "searching", "matching", "grading"]);
-const links = [
-  ["Uploads", "", Upload],
-  ["Archive", "/archive", Archive],
-] as const;
 
 export function matchQueue(jd?: string, cv?: string, mode?: "history" | "uncertain", run?: string) {
   const params = new URLSearchParams();
@@ -69,6 +65,15 @@ export function usePhase2Summary(poll = false) {
   });
 }
 
+export function useEmailApplications() {
+  const { business } = useBusiness();
+  return useResource<{ items: IncomingEmail[] }>("/phase2/email-intake", {
+    enabled: Boolean(business && business.role !== "viewer"),
+    poll: idlePollMs,
+    staleTime: idlePollMs,
+  });
+}
+
 export function useRefreshPhase2() {
   const { base, userId } = useBusiness();
   const client = useQueryClient();
@@ -86,6 +91,7 @@ export function MatchNotifications() {
   const { t } = useTranslation("dashboard");
   const { business } = useBusiness();
   const summary = usePhase2Summary(true);
+  const incoming = useEmailApplications();
   const router = useRouter();
   const tenant = business?.tenant_id;
 
@@ -115,13 +121,32 @@ export function MatchNotifications() {
       });
     }
   }, [router, summary.data, t, tenant]);
+  useEffect(() => {
+    if (!tenant || !incoming.data) return;
+    for (const email of incoming.data.items) {
+      if (Date.now() - Date.parse(email.received_at) > notificationWindowMs) continue;
+      const key = `email-intake:${tenant}:${email.id}`;
+      if (sessionStorage.getItem(key)) continue;
+      const title = email.intent === "application"
+        ? email.batch_id ? "New CV received by email" : "New email application"
+        : "Email application needs attention";
+      sessionStorage.setItem(key, "seen");
+      toast.info(title, {
+        id: key,
+        description: email.subject || email.from_address,
+        action: {
+          label: email.batch_id ? "View batch" : "View email applications",
+          onClick: () => router.push(email.batch_id ? workspacePath + "/" + email.batch_id : workspacePath),
+        },
+      });
+    }
+  }, [incoming.data, router, tenant]);
   return null;
 }
 
 export function Workspace({ children }: { children: ReactNode }) {
   const { business } = useBusiness();
   const summary = usePhase2Summary();
-  const pathname = usePathname();
   if (business?.role === "viewer" || (
     summary.error instanceof ApiError && (
       summary.error.code === "PHASE2_DISABLED" || summary.error.status === 403
@@ -131,24 +156,6 @@ export function Workspace({ children }: { children: ReactNode }) {
   }
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-6">
-      <nav aria-label="Documents" className="flex flex-wrap items-center gap-1 border-b pb-2">
-        {links.map(([label, suffix, Icon]) => {
-          const href = workspacePath + suffix;
-          const selected = suffix
-            ? pathname === href || pathname.startsWith(href + "/")
-            : !links.some(([, other]) => other && pathname.startsWith(workspacePath + other));
-          return (
-            <Link key={label} href={href} aria-current={selected ? "page" : undefined}
-              className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium",
-                selected ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
-              <Icon size={16} aria-hidden="true" />{label}
-            </Link>
-          );
-        })}
-        <Link href="/dashboard/review" className="ml-auto flex items-center gap-1 px-2 py-2 text-sm text-muted-foreground hover:underline">
-          Review queue <ArrowUpRight size={14} aria-hidden="true" />
-        </Link>
-      </nav>
       <div key={business?.tenant_id}>{children}</div>
     </div>
   );

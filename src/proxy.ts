@@ -16,10 +16,7 @@ export async function proxy(request: NextRequest) {
       return NextResponse.json({ error: { code: "AUTH_UNAVAILABLE" } }, { status: 503 });
     }
   }
-  const headers = new Headers(request.headers);
-  headers.set("x-frontdesk-initial-view",
-    request.nextUrl.pathname === "/dashboard/candidates" ? "candidates" : "standard");
-  const response = NextResponse.next({ request: { headers } });
+  const response = NextResponse.next({ request: { headers: request.headers } });
   if (tokens) setTokens(response, tokens);
   return response;
 }

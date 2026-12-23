@@ -50,3 +50,13 @@ export function formatDateTime(
     hour12: preference === "ampm",
   }).format(new Date(value));
 }
+
+export function formatExperience(months: number | null | undefined, unavailable = "Unavailable"): string {
+  if (months == null) return unavailable;
+  const years = Math.floor(months / 12);
+  const remainder = months % 12;
+  const monthLabel = `${remainder} ${remainder === 1 ? "month" : "months"}`;
+  if (!years) return monthLabel;
+  const yearLabel = `${years} ${years === 1 ? "yr" : "yrs"}`;
+  return remainder ? yearLabel + " " + monthLabel : yearLabel;
+}
