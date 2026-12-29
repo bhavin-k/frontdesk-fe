@@ -1,5 +1,9 @@
 {
   "title": "Frontdesk workspace",
+  "searchPublishedSets": "Search by set name or job title",
+  "noMatchingSets": "No matching sets. Try another name or job title.",
+  "rubricHelp": "Each question counts equally. Points set the maximum for each criterion within a question.",
+  "missingRubric": "Replace the placeholder with what a good answer should include before publishing.",
   "chooseDecision": "Choose a decision",
   "selectCandidate": "Select",
   "aiRecommendation": "AI recommendation",
@@ -63,7 +67,7 @@
   "next": "Next",
   "review": "3. Recruiter review",
   "selectUpload": "Select an upload to inspect its profile and match results.",
-  "processing": "Processing the CV. This page updates automatically while the worker runs.",
+  "processing": "Processing the CV. This page updates automatically.",
   "failure": "This CV needs recruiter review. A processing failure does not reject the candidate.",
   "reviewReason": "Review reason",
   "failureReasons": {

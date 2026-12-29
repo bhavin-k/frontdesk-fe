@@ -10,6 +10,8 @@ const rules = [
   ["POST", `${tenant}/phase2/batches`],
   ["GET", `${tenant}/phase2/batches`],
   ["GET", `${tenant}/phase2/email-intake`],
+  ["POST", `${tenant}/phase2/email-intake/${uuid}/reprocess`],
+  ["POST", `${tenant}/phase2/email-intake/clear`],
   ["GET", `${tenant}/phase2/batches/${uuid}`],
   ["POST", `${tenant}/phase2/batches/${uuid}/files/${uuid}`],
   ["GET", `${tenant}/phase2/files/${uuid}`],
@@ -24,6 +26,7 @@ const rules = [
   ["PATCH", `${tenant}/phase2/cvs/${uuid}/details`],
   ["POST", `${tenant}/phase2/cvs/${uuid}/rematch`],
   ["GET", `${tenant}/phase2/archive/(?:cv|jd)/${uuid}`],
+  ["POST", `${tenant}/phase2/archive/(?:cv|jd)/${uuid}/restore`],
   ["POST", `${tenant}/phase2/archive/(?:cv|jd)/${uuid}`],
   ["DELETE", `${tenant}/phase2/archive/(?:cv|jd)/${uuid}`],
   ["GET", `${tenant}/phase2/jds/${uuid}`],
@@ -33,6 +36,9 @@ const rules = [
   ["GET", `${tenant}/phase2/matches`],
   ["GET", `${tenant}/phase2/matches/${uuid}/${uuid}`],
   ["POST", `${tenant}/phase2/matches/${uuid}/${uuid}/decision`],
+  ["GET", `${tenant}/ats/inbox`],
+  ["POST", `${tenant}/ats/phones/${uuid}`],
+  ["POST", `${tenant}/ats/applications/${uuid}/mail`],
   ["GET", `${tenant}/ats/pipeline`],
   ["GET", `${tenant}/ats/insights`],
   ["POST", `${tenant}/ats/insights/briefing`],
@@ -58,6 +64,8 @@ const rules = [
   ["POST", `${tenant}/ats/question-sets/import`],
   ["PATCH", `${tenant}/ats/openings/${uuid}/screening-information`],
   ["POST", `${tenant}/ats/question-sets/${uuid}/assign`],
+  ["GET", `${tenant}/screening-hours`],
+  ["PATCH", `${tenant}/screening-hours`],
   ["GET", `${tenant}/retention-settings`],
   ["PATCH", `${tenant}/retention-settings`],
   ["PATCH", `${tenant}/members/${uuid}`],
@@ -136,6 +144,7 @@ export async function forwardRecruitmentRequest(
           ? ["limit", "offset", "q", "category", "status", "sort", "direction"]
           : path.endsWith("/phase2/cvs")
             ? ["limit", "offset", "q", "status", "sort", "direction", "needs_details", "city", "state", "source"]
+            : path.endsWith("/phase2/email-intake") ? ["offset"]
             : path.endsWith("/phase2/batches")
               ? ["limit", "offset", "direction"]
               : [];

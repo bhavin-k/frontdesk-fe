@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 
 type Booking = {
   title: string; starts_at: string | null; slots: string[];
-  consent_notice: string; can_reschedule: boolean;
+  confirm_phone?: boolean; held_slot?: string | null; consent_notice: string; can_reschedule: boolean;
 };
 const format = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", weekday: "short", month: "short", day: "numeric",
@@ -22,6 +22,7 @@ export function CandidateBooking({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
   const [cancelled, setCancelled] = useState(false);
+  const [review, setReview] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -31,6 +32,10 @@ export function CandidateBooking({ token }: { token: string }) {
         const res = await fetch(url, { signal: signal.signal, cache: "no-store" });
         const payload = await res.json();
         if (!res.ok) throw new Error(payload.error?.message ?? "This booking link is unavailable.");
+        if (payload.held_slot) {
+          setSlot(payload.held_slot);
+          payload.slots = [payload.held_slot, ...payload.slots.filter((time:string) => time !== payload.held_slot)];
+        }
         setData(payload);
       } catch (cause) {
         if (!signal.signal.aborted) setError(cause instanceof Error ? cause.message : "Booking is unavailable.");
@@ -51,6 +56,7 @@ export function CandidateBooking({ token }: { token: string }) {
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error?.message ?? "The booking could not be updated.");
       if (withdraw) setCancelled(true);
+      else if (payload.status === "phone_review") setReview(true);
       else setSaved(payload.starts_at);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Booking could not be updated.");
@@ -59,7 +65,7 @@ export function CandidateBooking({ token }: { token: string }) {
     }
   }
 
-  const booked = saved || data?.starts_at;
+  const booked = saved || (!data?.confirm_phone && data?.starts_at);
   return <main className="mx-auto min-h-svh max-w-xl px-5 py-12">
     <section className="space-y-5 rounded-2xl border bg-card p-6">
       <div>
@@ -70,11 +76,22 @@ export function CandidateBooking({ token }: { token: string }) {
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {cancelled ? <p role="status">Your screening has been cancelled.</p> :
         data && <>
+          {review && <div role="status" className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+            <strong>Waiting for the recruiter to check your number</strong>
+            <p>{data.confirm_phone ? "Your call is on hold." : "We couldn’t confirm your selected time."} The recruiter has received your number for review.</p>
+            <p>Reply to your invitation email to confirm the best number to call. Once the recruiter approves it, reopen this link to finish booking.</p>
+            {!data.confirm_phone && <Button variant="outline" onClick={() => {
+              setReview(false);
+              setPhone("");
+              setConsent(false);
+            }}>Enter a different number</Button>}
+          </div>}
+          {!review && !saved && data.confirm_phone && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">Enter the new phone number you gave your recruiter. {data.held_slot ? "Keep the time shown or choose another time." : "Choose a time for your call."} Your call will stay on hold until you confirm.</p>}
           {booked && <div className="rounded-lg border bg-muted/30 p-4">
             <p role="status"><strong>Booked</strong> · {format.format(new Date(booked))}</p>
             <Button className="mt-3" variant="outline" disabled={busy} onClick={() => void submit(true)}>Cancel and withdraw consent</Button>
           </div>}
-          {!saved && (!booked || data.can_reschedule) && (data.slots.length ? <form className="space-y-4"
+          {!review && !saved && (!booked || data.can_reschedule) && (data.slots.length ? <form className="space-y-4"
             onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
             <label className="block text-sm font-medium">{booked ? "Choose a new time" : "Choose a time"}
               <select required value={slot} onChange={(event) => setSlot(event.target.value)}

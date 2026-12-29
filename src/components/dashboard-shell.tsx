@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Archive, Blocks, BriefcaseBusiness, ClipboardCheck, ClipboardList, ChartColumnIncreasing, Files, Home, PhoneCall, Settings, UsersRound,
+  Archive, Blocks, BriefcaseBusiness, ClipboardCheck, ClipboardList, ChartColumnIncreasing, Inbox, Files, Home, PhoneCall, Settings, UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { DashboardToolbar } from "./dashboard-toolbar";
@@ -56,7 +56,8 @@ const groups: NavigationGroup[] = [
   },
   {
     name: "insights",
-    items: [{ key: "analytics", path: "/dashboard/analytics", Icon: ChartColumnIncreasing, hr: true }],
+    items: [{ key: "analytics", path: "/dashboard/analytics", Icon: ChartColumnIncreasing, hr: true },
+      { key: "miscellaneous", path: "/dashboard/miscellaneous", Icon: Inbox, hr: true }],
   },
   {
     name: "setup",

@@ -11,7 +11,7 @@ import { useBusiness } from "@/features/dashboard/business-context";
 import { ApiError, recruitmentQueryKey } from "@/features/recruitment/api";
 import { ErrorNotice, useResource } from "@/features/dashboard/ui";
 import { cn } from "@/lib/utils";
-import type { IncomingEmail, MatchRun, WorkspaceSummary } from "./types";
+import type { MatchRun, WorkspaceSummary } from "./types";
 
 export const workspacePath = "/dashboard/document-intake";
 const summaryPath = "/phase2/summary";
@@ -49,7 +49,7 @@ export function isEmptyRematch(run: MatchRun): boolean {
 export function matchRunResult(run: MatchRun) {
   if (run.status !== "complete" || run.checked == null || run.matched == null) return undefined;
   if (run.matched) return `Matched with ${oppositeDocuments(run, run.matched)}${run.rematch ? " this run" : ""}`;
-  if (run.failed) return "Matching finished with grading errors";
+  if (run.failed) return "Some matches could not be scored";
   if (run.uncertain) return "No confirmed match yet";
   return run.rematch ? "No new matches found" : "No match found";
 }
@@ -62,15 +62,6 @@ export function usePhase2Summary(poll = false) {
     poll: (summary) => poll && summary
       ? summary.runs.some((run) => activeRuns.has(run.status)) ? activePollMs : idlePollMs
       : false,
-  });
-}
-
-export function useEmailApplications() {
-  const { business } = useBusiness();
-  return useResource<{ items: IncomingEmail[] }>("/phase2/email-intake", {
-    enabled: Boolean(business && business.role !== "viewer"),
-    poll: idlePollMs,
-    staleTime: idlePollMs,
   });
 }
 
@@ -91,7 +82,6 @@ export function MatchNotifications() {
   const { t } = useTranslation("dashboard");
   const { business } = useBusiness();
   const summary = usePhase2Summary(true);
-  const incoming = useEmailApplications();
   const router = useRouter();
   const tenant = business?.tenant_id;
 
@@ -121,26 +111,6 @@ export function MatchNotifications() {
       });
     }
   }, [router, summary.data, t, tenant]);
-  useEffect(() => {
-    if (!tenant || !incoming.data) return;
-    for (const email of incoming.data.items) {
-      if (Date.now() - Date.parse(email.received_at) > notificationWindowMs) continue;
-      const key = `email-intake:${tenant}:${email.id}`;
-      if (sessionStorage.getItem(key)) continue;
-      const title = email.intent === "application"
-        ? email.batch_id ? "New CV received by email" : "New email application"
-        : "Email application needs attention";
-      sessionStorage.setItem(key, "seen");
-      toast.info(title, {
-        id: key,
-        description: email.subject || email.from_address,
-        action: {
-          label: email.batch_id ? "View batch" : "View email applications",
-          onClick: () => router.push(email.batch_id ? workspacePath + "/" + email.batch_id : workspacePath),
-        },
-      });
-    }
-  }, [incoming.data, router, tenant]);
   return null;
 }
 
@@ -166,10 +136,10 @@ export function RunStatus({ run, showTitle = true }: { run: MatchRun; showTitle?
   const noNewResults = isEmptyRematch(run);
   const statuses: Record<string, string> = {
     queued: "Matching queued",
-    retrying: "Matching will retry",
-    searching: run.kind === "cv" ? "Finding active JDs" : "Finding searchable CVs",
-    matching: run.kind === "cv" ? "Checking retrieved JDs" : "Checking retrieved CVs",
-    grading: "Grading finalists",
+    retrying: t("phase2.matchDelayed"),
+    searching: run.kind === "cv" ? t("phase2.findRoles") : t("phase2.findCandidates"),
+    matching: run.kind === "cv" ? t("phase2.checkRoles") : t("phase2.checkCandidates"),
+    grading: t("phase2.scoringMatches"),
     complete: "Matching complete",
     failed: "Matching failed",
     cancelled: "Matching cancelled",
@@ -190,15 +160,15 @@ export function RunStatus({ run, showTitle = true }: { run: MatchRun; showTitle?
         </Link>
       </div>
       <p className="text-sm text-muted-foreground">
-        {run.checked === null ? (activeRuns.has(run.status) ? "Waiting for retrieval." : "Retrieval count unavailable.")
+        {run.checked == null ? (activeRuns.has(run.status) ? t("phase2.matchPreparing") : t("phase2.matchCountUnavailable"))
           : `${oppositeDocuments(run, run.checked)} checked`}
         {!noNewResults && run.graded !== null ? ` · ${run.graded} of ${run.finalists ?? 0} graded` : ""}
         {!noNewResults && run.ready !== null ? ` · ${run.ready} ready for HR` : ""}
         {run.uncertain ? ` · ${run.uncertain} need evidence review` : ""}
-        {run.failed ? ` · ${run.failed} grades failed` : ""}
+        {run.failed ? ` · ${run.failed} could not be scored` : ""}
       </p>
-      {run.last_error_code && activeRuns.has(run.status) && (
-        <p className="text-sm text-muted-foreground">The worker will retry this run.</p>
+      {run.status === "retrying" && (
+        <p className="text-sm text-muted-foreground">{t("phase2.matchBackground")}</p>
       )}
     </div>
   );

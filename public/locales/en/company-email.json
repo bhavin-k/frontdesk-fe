@@ -20,7 +20,7 @@
   "confirm": "I have checked this recipient and message and confirm that this recruitment email is appropriate to send.",
   "send": "Queue this email",
   "queued": "Email queued",
-  "queuedHint": "The worker will process this message. Check the notification history for the outcome.",
+  "queuedHint": "Your message is queued. Check notification history for delivery updates.",
   "history": "Outgoing email history",
   "templates": "Email templates",
   "newTemplate": "New email template",

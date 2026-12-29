@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { toast } from "sonner";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -33,6 +34,7 @@ type QuestionSets = {
   total: number;
 };
 const endpoint = "/ats/question-sets";
+const pickerSize = 5;
 const selectStyle = "h-9 rounded-md border bg-background px-2 text-sm";
 const blankQuestion = (): Question => ({
   prompt_text: "", category: "technical", required: true, allow_follow_up: false,
@@ -101,7 +103,16 @@ function QuestionEditor({ opening, initial }: { opening: string | null; initial?
   const openings = useResource<{ openings: { id: string; title: string }[] }>("/ats/pipeline?limit=1");
   const [duration, setDuration] = useState(initial?.duration_minutes ?? 10);
   const { base, business } = useBusiness();
-  const sets = useResource<QuestionSets>(endpoint + (opening ? "?opening=" + encodeURIComponent(opening) : ""));
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const query = new URLSearchParams({ opening: opening ?? "", limit: String(pickerSize), offset: "0" });
+  // Opening settings and assignment stay mounted while HR browses other results.
+  const sets = useResource<QuestionSets>(endpoint + "?" + query, { enabled: Boolean(opening && !initial) });
+  const browsing = page > 1 || Boolean(search);
+  query.set("offset", String((page - 1) * pickerSize));
+  if (search) query.set("q", search);
+  const filteredSets = useResource<QuestionSets>(endpoint + "?" + query, { enabled: browsing });
+  const results = browsing ? filteredSets : sets;
   const [mode, setMode] = useState<"manual" | "paste" | "import">("manual");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File>();
@@ -161,10 +172,14 @@ function QuestionEditor({ opening, initial }: { opening: string | null; initial?
     {opening && base && canWrite && sets.data && <ScreeningInformation key={opening} base={base}
       opening={opening} selected={sets.data.information_fields ?? []} refresh={() => sets.refetch()} />}
     {opening && <section className="space-y-3 rounded-xl border bg-card p-5">
-      <h2 className="font-semibold">Published question sets</h2>
-      {sets.isPending && <p role="status" className="text-sm text-muted-foreground">Loading question sets…</p>}
-      {sets.error && <ErrorNotice error={sets.error} retry={() => void sets.refetch()} />}
-      {sets.data?.items.length ? <ul className="divide-y">{sets.data.items.map((item) => <li key={item.id}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-semibold">Published question sets</h2>
+        {(browsing || (sets.data?.total ?? 0) > pickerSize) && <SearchBox label={t("searchPublishedSets")}
+          value={search} onChange={value => { setSearch(value); setPage(1); }} />}
+      </div>
+      {results.isPending && <p role="status" className="text-sm text-muted-foreground">Loading question sets…</p>}
+      {results.error && <ErrorNotice error={results.error} retry={() => void results.refetch()} />}
+      {results.data?.items.length ? <ul className="divide-y">{results.data.items.map((item) => <li key={item.id}
         className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
         <Link href={"/dashboard/question-studio?edit=" + item.id} className="hover:underline"><strong>{item.name}</strong> · {item.question_count} questions</Link>
         {sets.data?.assigned === item.id ? <span className="text-muted-foreground">Assigned to this opening</span>
@@ -173,9 +188,12 @@ function QuestionEditor({ opening, initial }: { opening: string | null; initial?
               method: "POST", body: JSON.stringify({ opening_id: opening }),
             });
             await sets.refetch();
-            setNotice("Question set assigned to the opening.");
+            toast.success("Question bank assigned to the opening.");
           })}>Use for this opening</Button>}
-      </li>)}</ul> : sets.data && <p className="text-sm text-muted-foreground">Publish a set to use it in screening.</p>}
+      </li>)}</ul> : results.data && <p className="text-sm text-muted-foreground">
+        {search ? t("noMatchingSets") : "Publish a set to use it in screening."}</p>}
+      {results.data && (results.data.total > pickerSize || page > 1) &&
+        <Pagination total={results.data.total} page={page} size={pickerSize} onPage={setPage} />}
     </section>}</>}
     {(canWrite || Boolean(initial)) && <section className="space-y-4 rounded-xl border bg-card p-5">
       <h2 className="font-semibold">{initial ? "Questions and scoring" : "Create a question set"}</h2>
@@ -215,8 +233,10 @@ function QuestionEditor({ opening, initial }: { opening: string | null; initial?
           }
           setName("");
           setQuestions([]);
+          setPage(1);
+          setSearch("");
           await sets.refetch();
-          setNotice(opening ? "Question set published and assigned." : "Question set published.");
+          toast.success(opening ? "Question bank published and assigned." : "Question bank published.");
         });
       }}>
         <label htmlFor="question-set-name" className="block text-sm font-medium">Set name
@@ -245,7 +265,10 @@ function QuestionEditor({ opening, initial }: { opening: string | null; initial?
             <Button type="button" size="sm" variant="ghost" onClick={() => setQuestions((current) => current.filter((_, at) => at !== index))}>Remove</Button>
           </div>
           {question.source && <p className="text-xs text-muted-foreground">Source page {question.source.page} · {question.source.quote}</p>}
-          <p className="text-sm font-medium">Scoring rubric</p>
+          <p className="text-sm font-medium">Scoring rubric · {question.rubric.reduce((sum, item) => sum + item.points, 0)} pts</p>
+          {index === 0 && <p className="text-xs text-muted-foreground">{t("rubricHelp")}</p>}
+          {question.rubric.some(item => /^unspecified in source/i.test(item.description.trim())) &&
+            <p className="text-sm text-amber-800 dark:text-amber-300">{t("missingRubric")}</p>}
           {question.rubric.map((criterion, item) => <div key={item} className="flex gap-2">
             <Input aria-label="What a good answer includes" placeholder="What a good answer includes" required maxLength={300}
               value={criterion.description} onChange={(event) => replace(index, { ...question, rubric: question.rubric.map((c, at) =>

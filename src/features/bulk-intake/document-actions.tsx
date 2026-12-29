@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Archive, LoaderCircle, MoreHorizontal, RefreshCw, Trash2 } from "lucide-react";
+import { Archive, LoaderCircle, MoreHorizontal, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
@@ -54,7 +54,19 @@ export function DocumentActions({
   const removesRelatedRecords = !!(impact.data?.matches || impact.data?.applications);
   const canSubmit = !!impact.data && (!isDeleting || (impact.data.can_delete && deleteConfirmed));
 
-  if (archived && business?.role !== "admin") return null;
+  async function restore() {
+    if (!base || busy || deleting) return;
+    setBusy(true);
+    try {
+      await api(base + path + "/restore", { method: "POST", body: "{}" });
+      refresh();
+      toast.success(kind === "cv" ? "CV restored" : "Job description restored", { description: name });
+    } catch (cause) {
+      toast.error((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function rematch() {
     if (!base || !revision || busy) return;
@@ -119,13 +131,18 @@ export function DocumentActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {archived
-          ? <DropdownMenuItem variant="destructive" onClick={() => {
+          ? <>
+          <DropdownMenuItem onClick={() => void restore()}>
+            <RotateCcw />Restore {label}
+          </DropdownMenuItem>
+          {business?.role === "admin" && <DropdownMenuItem variant="destructive" onClick={() => {
             setError(undefined);
             setDeleteConfirmed(false);
             setAction("delete");
           }}>
             <Trash2 />Delete permanently
-          </DropdownMenuItem>
+          </DropdownMenuItem>}
+          </>
           : <>
             {kind === "cv" && revision && <DropdownMenuItem disabled={!canRematch} onClick={() => void rematch()}>
               <RefreshCw />Rematch

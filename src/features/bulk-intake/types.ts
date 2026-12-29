@@ -5,9 +5,9 @@ export type IncomingEmail = {
   from_address: string;
   subject: string;
   received_at: string;
-  intake_status: string;
+  preview: string;
   intent: string;
-  batch_id: string | null;
+  files?: string[];
 };
 
 export type BatchFile = {

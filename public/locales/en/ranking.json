@@ -32,7 +32,7 @@
   "test": "Local test mode: no AI score has been generated.",
   "previous": "Previous",
   "next": "Next",
-  "pending": "The worker is processing this ranking. History refreshes automatically.",
+  "pending": "Ranking is in progress. History updates automatically.",
   "page": "CV page {{page}}",
   "sourceSpan": "Characters {{start}}–{{end}}",
   "export": "Download ranking JSON",

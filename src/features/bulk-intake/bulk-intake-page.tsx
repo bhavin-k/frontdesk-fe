@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, ClipboardCheck, FileText, Mail, UploadCloud, Users } from "lucide-react";
+import { ArrowUpRight, ClipboardCheck, FileText, UploadCloud, Users } from "lucide-react";
 import { api, displayTime } from "@/features/recruitment/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,7 +15,7 @@ import { Pagination, useListControls } from "./list-controls";
 import { ResultRowsSkeleton } from "./loading-skeletons";
 import { ProgressCard } from "./progress-card";
 import { scoreBands, type Batch, type IntakeKind, type Paged, type WorkspaceSummary } from "./types";
-import { matchQueue, useEmailApplications, usePhase2Summary, useRefreshPhase2, workspacePath } from "./workspace";
+import { matchQueue, usePhase2Summary, useRefreshPhase2, workspacePath } from "./workspace";
 
 const maxFiles = 30;
 const maxBytes = 10 * 1024 * 1024;
@@ -35,14 +35,22 @@ export function BulkIntakePage() {
   const opening = kind === "jd" ? params.get("opening") : null;
   return <section className="space-y-5">
     <PageIntro title={opening ? "Replace job description" : "Uploads"}
+      actions={<Button type="button" aria-controls="document-upload" onClick={() => {
+        const form = document.getElementById("document-upload");
+        form?.focus({ preventScroll: true });
+        form?.scrollIntoView({
+          block: "start",
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        });
+      }}>
+        <UploadCloud aria-hidden="true" />
+        {opening ? "Upload replacement JD" : "Upload CVs or JDs"}
+      </Button>}
       description="Frontdesk reads and matches your documents automatically." />
     <IntakeMetrics />
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
       <IntakeForm key={kind + (opening ?? "")} kind={kind} opening={opening} />
-      <div className="space-y-5">
-        <RecentBatches />
-        <EmailApplications />
-      </div>
+      <RecentBatches />
     </div>
   </section>;
 }
@@ -64,7 +72,7 @@ function IntakeMetrics() {
         <p className="text-sm text-muted-foreground">{label}</p>
         <div className="flex h-7 items-center">
           {summary.isPending ? <Skeleton role="status" aria-label="Loading count" className="h-5 w-8 motion-reduce:animate-none" />
-            : <p className="text-xl font-semibold tabular-nums">{count ?? "â€”"}</p>}
+            : <p className="text-xl font-semibold tabular-nums">{count ?? "\u2014"}</p>}
         </div>
       </div>
       <ArrowUpRight size={15} className="text-muted-foreground group-hover:text-primary" aria-hidden="true" />
@@ -182,7 +190,8 @@ function IntakeForm({ kind, opening }: { kind: IntakeKind; opening: string | nul
     }
   }
 
-  return <div className="space-y-4">
+  return <div id="document-upload" role="region" aria-label="Document upload" tabIndex={-1}
+    className="scroll-mt-28 space-y-4 rounded-xl focus-visible:ring-2 focus-visible:ring-ring">
     <div className="space-y-4 rounded-xl border bg-card p-5">
       {!opening && <div className="flex flex-wrap gap-2">
         {(["cv", "jd"] as const).map((type) => <Button key={type} variant={type === kind ? "default" : "outline"}
@@ -198,7 +207,7 @@ function IntakeForm({ kind, opening }: { kind: IntakeKind; opening: string | nul
         }}>
         <UploadCloud className="mx-auto mb-3 text-primary" size={28} aria-hidden="true" />
         <p className="font-semibold">Drop {kind === "cv" ? "CVs" : "JDs"} here or choose files</p>
-        <p id="upload-limit" className="mt-1 text-sm text-muted-foreground">PDF or DOCX Â· up to 30 files Â· 10 MB each</p>
+        <p id="upload-limit" className="mt-1 text-sm text-muted-foreground">{t(opening ? "phase2.replaceLimit" : "phase2.uploadLimit")}</p>
         <label className="mt-4 inline-flex cursor-pointer rounded-md border bg-background px-3 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-primary">
           Choose files
           <input className="sr-only" type="file" multiple={!opening} accept=".pdf,.docx" aria-describedby="upload-limit"
@@ -228,13 +237,14 @@ function IntakeForm({ kind, opening }: { kind: IntakeKind; opening: string | nul
       <div className="flex flex-wrap gap-2">
         <Button className="min-w-40" disabled={!base || !files.length} loading={busy} loadingLabel="Uploading documents"
           onClick={() => void submit()}>
-          {batchId ? "Retry missing uploads" : files.length ? `Start batch Â· ${files.length} files` : "Start batch"}
+          {batchId ? t("phase2.retryMissing") : files.length
+            ? t("phase2.uploadSelected", { count: files.length }) : t("phase2.startBatch")}
         </Button>
         {batchId && !busy && <Button variant="outline" render={<Link href={workspacePath + "/" + batchId} />}>View batch</Button>}
       </div>
     </div>
     {busy && <ProgressCard active done={progress} total={files.length} title="Uploading documents"
-      hint={`${progress} of ${files.length} attempted Â· ${stored} received`} />}
+      hint={t("phase2.uploadProgress", { done: progress, total: files.length, received: stored })} />}
   </div>;
 }
 
@@ -258,27 +268,5 @@ function RecentBatches() {
     </ul> : <p className="p-4 text-sm text-muted-foreground">Your uploaded batches will appear here.</p>)}
     {!!batches.data?.total && <Pagination total={batches.data.total} page={controls.page} size={controls.size}
       onPage={(page) => controls.change({ page: String(page) })} />}
-  </section>;
-}
-
-function EmailApplications() {
-  const emails = useEmailApplications();
-  return <section className="overflow-hidden rounded-xl border bg-card">
-    <div className="flex items-center gap-2 border-b px-4 py-3"><Mail size={17} /><h2 className="font-semibold">Email applications</h2></div>
-    {emails.isPending && <ResultRowsSkeleton label="Loading email applications" columns={2} rows={2} />}
-    {emails.error && <div className="p-4"><ErrorNotice error={emails.error} retry={() => void emails.refetch()} /></div>}
-    {emails.data && (emails.data.items.length ? <ul className="divide-y">
-      {emails.data.items.map((email) => <li key={email.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0 flex-1">
-          <strong className="block break-words text-sm">{email.subject || "Application email"}</strong>
-          <div className="break-all text-xs text-muted-foreground">{email.from_address}</div>
-          <time className="text-xs text-muted-foreground" dateTime={email.received_at}>{displayTime(email.received_at)}</time>
-        </div>
-        {email.batch_id ? <Link className="text-sm font-medium hover:underline" href={workspacePath + "/" + email.batch_id}>View batch</Link>
-          : <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            {email.intent === "suspicious" ? "Suspicious instructions" : email.intent === "uncertain" ? "Needs review" : "CV missing"}
-          </span>}
-      </li>)}
-    </ul> : <p className="p-4 text-sm text-muted-foreground">New applications from connected recruiting inboxes will appear here.</p>)}
   </section>;
 }

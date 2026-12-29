@@ -22,6 +22,36 @@ function redirectToLogin() {
   window.location.assign("/login");
 }
 
+const feedback: Record<string,string> = {
+  reprocess:"CV processing queued.",clear:"Miscellaneous emails cleared.",
+  "screening-hours":"Screening hours saved.",
+  publish:"Job description publication queued.",assign:"Question bank assigned.",invite:"Screening invitation queued.",
+  "start-ai":"Screening call queued.",pause:"Automation paused.",resume:"Automation resumed.",
+  archive:"Moved to archive.",restore:"Restored from archive.",rematch:"Matching queued.",
+  reject:"Application rejected.",reopen:"Application reopened.",reopen_interview:"Application reopened and interview scheduled.",
+  interview:"Interview scheduled.",reschedule_interview:"Interview updated.",reschedule:"New booking link queued.",
+  log_call:"Call recorded.",decision:"Review decision saved.",mail:"Email queued.",phones:"Phone review saved.",
+  "question-sets":"Question bank published.",import:"Import complete.",connect:"Mailbox connection started.",
+  disconnect:"Mailbox disconnected.",retry:"Retry queued.",invite_sent:"Invitation queued.",
+  "screening-information":"Screening requirements saved.",openings:"Opening saved.",upload:"Upload received.",
+};
+
+function notify(path:string,init:RequestInit,ok:boolean){
+  if(typeof window==="undefined"||!init.method||!["PUT","PATCH","DELETE","POST"].includes(init.method.toUpperCase()))return;
+  const route=path.split("?")[0].split("/");
+  if(route[1]!=="tenants"||route.includes("inbox")||route.includes("preview")||route.includes("search"))return;
+  let action=route.at(-1)||"";
+  if(action==="actions" && typeof init.body==="string"){
+    try{action=JSON.parse(init.body).action;}catch{action="actions";}
+  }
+  if(route.includes("phones"))action="phones";
+  const hasOwnToast=["assign","question-sets","mail","restore","rematch","disconnect"].includes(action)
+    || (route.includes("phones") && !route.includes("applications"));
+  const label=ok?feedback[action]||(init.method==="DELETE"?"Deleted.":"Changes saved."):"Action failed. Check the details and retry.";
+  window.dispatchEvent(new CustomEvent("hr-feedback",{detail:{base:"/tenants/"+route[2],label,ok,hasOwnToast,
+    path:route[3]==="ats" && route[4]==="applications"?"/dashboard/pipeline/"+route[5]:location.pathname+location.search}}));
+}
+
 export async function api<T>(
   path: string,
   init: RequestInit = {},
@@ -48,6 +78,7 @@ export async function apiWithStatus<T>(
     });
   } catch (cause) {
     if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    notify(path,init,false);
     throw new ApiError(
       "Connection lost. Check that the local stack is running and retry.",
       503,
@@ -66,6 +97,7 @@ export async function apiWithStatus<T>(
   }
   if (response.status === 401 && payload?.error?.code === "UNAUTHENTICATED")
     redirectToLogin();
+  notify(path,init,response.ok);
   if (!response.ok)
     throw new ApiError(
       payload?.error?.message ?? "The request could not be completed.",

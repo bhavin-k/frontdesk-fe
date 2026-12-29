@@ -1,5 +1,6 @@
 "use client";
 
+import { ContactActions } from "./composer";
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, CalendarClock, CheckCircle2, ClipboardCheck, ClipboardList, FileUp, Mail, MailCheck, PhoneCall, Send, UserCheck, Users, XCircle } from "lucide-react";
@@ -109,6 +110,7 @@ type PipelinePage = Paged<PipelineRow> & {
   candidate?: { id: string; name: string } | null;
 };
 type Application = PipelineRow & {
+  stage:string; email:string; phone_e164:string|null; completed_screening:boolean;
   interview_ready?: boolean;
   interview_at?: string | null;
   mail_test_mode?: boolean;
@@ -120,7 +122,7 @@ type Application = PipelineRow & {
   information_pending?: string[];
   information_answers?: Record<string, string>;
   events: { id: string; occurred_at: string; reason: string | null;
-    after_data: { action?: string; decision?: string; starts_at?: string; interview_at?: string; direction?: "inbound" | "outbound"; subject?: string; from?: string; to?: string } }[];
+    after_data: { kind?:string; action?: string; decision?: string; starts_at?: string; interview_at?: string; direction?: "inbound" | "outbound"; subject?: string; from?: string; to?: string } }[];
 };
 
 const pipelinePath = "/dashboard/pipeline";
@@ -130,6 +132,8 @@ const screeningTime = new Intl.DateTimeFormat("en-IN", {
   hour: "numeric", minute: "numeric", timeZoneName: "short",
 });
 const eventLabel: Record<string, string> = {
+  reopen:"Application reopened",reopen_interview:"Reopened for human interview",
+  retake:"HR approved another screening",
   interview: "Moved to human interview", reschedule_interview: "Human interview rescheduled", reject: "Application rejected", log_call: "Human call logged",
   accept: "Shortlisted", rejected: "Match rejected",
   pause: "Automation paused", resume: "Automation resumed", reschedule: "Reschedule requested",
@@ -272,6 +276,15 @@ export function Pipeline({ screeningReview = false, openingId }: {
   </section>;
 }
 
+function mailLabel(kind?:string,status?:string){
+  if(kind==="reply:manipulation"||kind==="reply:irrelevant"||kind==="reply:flagged")return "Flagged · no automated reply";
+  if(kind==="reply:review")return "Request for HR review";
+  if(kind==="reply:in_call")return "During call · logged only";
+  if(kind==="hr_message")return "HR email · "+status;
+  if(kind?.startsWith("review_ack:"))return "Review acknowledgement · "+status;
+  return kind?.replace(/^reply:/,"").split(":")[0].replaceAll("_"," ") || "Email";
+}
+
 export function ApplicationPage({ id }: { id: string }) {
   const { t } = useTranslation("dashboard");
   const controls = useListControls();
@@ -301,6 +314,7 @@ export function ApplicationPage({ id }: { id: string }) {
           interview_at: interviewAction ? new Date(interviewAt + ":00+05:30").toISOString() : undefined,
         }),
       });
+      if (action !== "reschedule_interview") setNotice("Application updated.");
       if (action === "reschedule_interview") setNotice("Interview updated. Confirmation email queued.");
       setAction(undefined);
       setNote("");
@@ -349,6 +363,7 @@ export function ApplicationPage({ id }: { id: string }) {
     {result.error && <ErrorNotice error={result.error} retry={() => void result.refetch()} />}
     {row && <>
       <PageIntro title={row.name} description={row.title} actions={<div className="flex flex-wrap gap-2">
+        <ContactActions row={row} refresh={result.refetch}/>
         <Button variant="outline" render={<Link href={withReturn(workspacePath + "/cvs/" + row.resume_revision_id, controls.here)} />}>Open CV</Button>
         <Button variant="outline" render={<Link href={withReturn(workspacePath + "/jds/" + row.opening_id, controls.here)} />}>Open JD</Button>
         {row.screening_id && <Button render={<Link href={withReturn(screeningPath + row.screening_id, controls.here)} />}>
@@ -372,7 +387,7 @@ export function ApplicationPage({ id }: { id: string }) {
         {row.attention === "Publish the question bank" &&
           <Button render={<Link href={"/dashboard/question-studio?opening=" + row.opening_id} />}>Set up screening questions</Button>}
         {row.attention && <p className="text-sm font-medium text-amber-600 dark:text-amber-400">{row.attention}</p>}
-        {row.screening_starts_at && <section className="space-y-3 rounded-lg border bg-muted/40 p-4" aria-label="Screening booking">
+        {row.step !== "closed" && row.screening_starts_at && <section className="space-y-3 rounded-lg border bg-muted/40 p-4" aria-label="Screening booking">
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <div><dt className="text-muted-foreground">Candidate-selected time</dt>
               <dd className="font-medium"><time dateTime={row.screening_starts_at}>{screeningTime.format(new Date(row.screening_starts_at))}</time></dd>
@@ -408,6 +423,7 @@ export function ApplicationPage({ id }: { id: string }) {
         </div>}
         {notice && <p role="status" className="text-sm">{notice}</p>}
         {!action && error && <ErrorNotice error={error} />}
+        {row.step==="closed" && <p className="text-sm font-medium">Closed · {row.stage}</p>}
         {row.step !== "closed" && <div className="flex flex-wrap gap-2">
           {!row.automation_paused_at && (row.step === "shortlisted" && !row.screening_id || row.attention === "Invite expired") &&
             <Button loading={!action && saving} onClick={() => void screeningAction("invite")}>
@@ -467,7 +483,11 @@ export function ApplicationPage({ id }: { id: string }) {
                 <strong>{eventLabel[event.after_data.action ?? event.after_data.decision ?? ""] ?? "Recruiter decision"}</strong>
                 <time className="text-xs text-muted-foreground" dateTime={event.occurred_at}>{displayTime(event.occurred_at)}</time>
               </div>
-              {mail && <div className="min-w-0 text-xs text-muted-foreground">
+              {mail && <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="rounded-md border bg-background px-2 py-1">{mailLabel(event.after_data.kind,event.after_data.action)}</span>
+              <ContactActions row={row} parent={{id:event.id,subject:event.after_data.subject}} refresh={result.refetch}/>
+            </div>}
+            {mail && <div className="min-w-0 text-xs text-muted-foreground">
                 <p className="break-all">{incoming ? "From" : "To"} {incoming ? event.after_data.from : event.after_data.to}</p>
                 {event.after_data.subject && <p className="mt-1 break-words font-medium text-foreground">{event.after_data.subject}</p>}
               </div>}

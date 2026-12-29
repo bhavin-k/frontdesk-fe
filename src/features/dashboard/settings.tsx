@@ -45,6 +45,65 @@ import { useTheme } from "@/components/theme-provider";
 import { MemberRoleSelect } from "@/features/workspace/member-role";
 import { useAppearancePreference } from "@/components/appearance-provider";
 
+type ScreeningHours = { start: number; end: number };
+
+function timeLabel(minutes: number) {
+  const hour = Math.floor(minutes / 60);
+  return `${hour % 12 || 12}:${minutes % 60 ? "30" : "00"} ${hour % 24 < 12 ? "AM" : "PM"}`;
+}
+
+function ScreeningHoursCard() {
+  const { base, business } = useBusiness();
+  const hours = useResource<ScreeningHours>("/screening-hours");
+  const [draft, setDraft] = useState<ScreeningHours>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<Error>();
+  const value = draft ?? hours.data;
+  const editable = business?.role === "admin";
+  async function save() {
+    if (!draft || draft.start >= draft.end || saving) return;
+    setSaving(true);
+    setError(undefined);
+    try {
+      await api(base + "/screening-hours", { method: "PATCH", body: JSON.stringify(draft) });
+      await hours.refetch();
+      setDraft(undefined);
+    } catch (cause) {
+      setError(cause as Error);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return <Card className="mt-5">
+    <CardHeader>
+      <CardTitle>Screening hours</CardTitle>
+      <CardDescription>Monday to Friday · India Standard Time (IST) · 30-minute calls</CardDescription>
+    </CardHeader>
+    <CardContent className="space-y-4">
+      {(error || hours.error) && <ErrorNotice error={(error || hours.error)!} />}
+      {value && <>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(["start", "end"] as const).map(field => <Field key={field}>
+            <FieldLabel htmlFor={"screening-"+field}>{field === "start" ? "First call starts" : "Last call ends"}</FieldLabel>
+            <NativeSelect id={"screening-"+field} value={value[field]} disabled={!editable || saving}
+              onChange={event => setDraft({...value, [field]:Number(event.target.value)})}>
+              {Array.from({length:48},(_,index)=> (index + (field === "end" ? 1 : 0))*30).map(minutes =>
+                <NativeSelectOption key={minutes} value={minutes}>
+                  {minutes === 1440 ? "Midnight (end of day)" : timeLabel(minutes)}
+                </NativeSelectOption>)}
+            </NativeSelect>
+          </Field>)}
+        </div>
+        {value.start >= value.end ? <p role="alert" className="text-sm text-destructive">Choose an end time after the start time.</p> :
+          <p className="text-sm text-muted-foreground">Last available start time is {timeLabel(value.end - 30)} IST. Existing bookings keep their confirmed times.</p>}
+        {editable && <Button disabled={!draft || saving || value.start >= value.end} onClick={() => void save()}>
+          {saving ? "Saving…" : "Save screening hours"}
+        </Button>}
+      </>}
+    </CardContent>
+  </Card>;
+}
+
 export function BusinessSettingsPage() {
   const { t } = useTranslation("dashboard");
   const { business, userId } = useBusiness();
@@ -78,6 +137,7 @@ export function BusinessSettingsPage() {
           </p>
         </CardContent>
       </Card>
+      <ScreeningHoursCard />
     </SectionBlock>
   );
 }

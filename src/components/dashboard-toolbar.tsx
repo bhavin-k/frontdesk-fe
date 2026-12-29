@@ -1,5 +1,6 @@
 "use client";
 
+import { Notifications } from "@/features/ats/notifications";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -31,6 +32,7 @@ export function DashboardToolbar({ current, group }: { current: string; group: s
         <Input name="q" aria-label="Search applicants or openings" placeholder="Search applicants" maxLength={150} />
         <Button type="submit" variant="outline" size="icon" aria-label="Search"><Search size={16} /></Button>
       </form>
+      <Notifications />
       {summary.data && <Button variant="outline" render={<Link href="/dashboard/review" />}>
         {t("design.toReview", { count: summary.data.ready_for_hr })}
       </Button>}
