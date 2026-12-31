@@ -4,7 +4,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { ACCESS_COOKIE, backendAuth } from "./server";
 
-export type User = { id: string; name: string; email: string; emailVerified: boolean; googleLinked: boolean };
+export type User = { id: string; name: string; email: string; emailVerified: boolean };
 
 export const getSession = cache(async () => {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;

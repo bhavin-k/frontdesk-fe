@@ -29,11 +29,11 @@ For native frontend development, copy `.env.example` to `.env.local`, set the AP
 
 The browser sends an HttpOnly session cookie to Next.js. Next.js forwards the validated session to allowlisted FastAPI endpoints. FastAPI enforces business membership and database row-level security. Keep database credentials, provider secrets, and bearer tokens on the server.
 
-## Google sign-in and Gmail
+## Sign-in and Gmail
 
-Configure the Google OAuth web client in FastAPI and enable the Google button with `FRONTDESK_GOOGLE_SIGN_IN=true`. Register `/api/auth/callback/google` at the frontend's app origin as a Google OAuth redirect URI.
+Users sign in with email and password only.
 
-Workspace admins connect their recruiting mailbox under **Settings → Integrations → Connect Gmail**. That authorization goes through Composio and may use a different Google account from the one used to sign in to Frontdesk.
+Workspace admins connect their recruiting mailbox under **Settings → Integrations → Connect Gmail**. That authorization goes through Composio.
 
 ## Verify changes
 

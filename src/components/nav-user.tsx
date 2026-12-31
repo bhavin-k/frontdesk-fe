@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ChevronsUpDown, Contrast, LogOut, UserRound } from "lucide-react";
+import { ChevronsUpDown, Contrast, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth/client";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -87,15 +87,6 @@ export function NavUser({ user }: { user: { name: string; email: string } }) {
             sideOffset={4}
           >
             <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() => {
-                  setOpenMobile(false);
-                  router.push("/dashboard/settings/account");
-                }}
-              >
-                <UserRound />
-                {t("account.account")}
-              </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() =>
                   setTheme(resolvedTheme === "dark" ? "light" : "dark")

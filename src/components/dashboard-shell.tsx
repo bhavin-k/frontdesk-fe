@@ -195,11 +195,7 @@ export function DashboardShell({
             tabIndex={-1}
             className="mx-auto flex w-full flex-1 flex-col px-4 pt-6 pb-8 after:block after:h-10 after:shrink-0 after:content-[''] md:px-8 md:pt-8 md:after:h-12"
           >
-            {pathname === "/dashboard/settings/account" ? (
-              children
-            ) : (
-              <BusinessBoundary><MatchNotifications />{children}</BusinessBoundary>
-            )}
+            <BusinessBoundary><MatchNotifications />{children}</BusinessBoundary>
           </div>
         </SidebarInset>
       </SidebarProvider>

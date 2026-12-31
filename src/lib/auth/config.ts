@@ -8,7 +8,3 @@ export function appOrigin(env: NodeJS.ProcessEnv = process.env): string {
     throw new Error("APP_BASE_URL must use HTTPS in production.");
   return base.origin;
 }
-
-export function readGoogleAuthConfig(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.FRONTDESK_GOOGLE_SIGN_IN === "true";
-}

@@ -2,12 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { authCopy as copy } from "@/lib/copy";
@@ -19,61 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Field, FieldLabel, FieldDescription } from "@/components/ui/field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
-type SignInMethod = "google" | "email";
-
-const LAST_METHOD_KEY = "frontdesk.lastSignInMethod";
-
-// The "Last used" hint is a nicety: any storage failure (private mode, blocked cookies) just hides it.
-function readLastMethod(): SignInMethod | null {
-  try {
-    const value = window.localStorage.getItem(LAST_METHOD_KEY);
-    return value === "google" || value === "email" ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function rememberMethod(method: SignInMethod) {
-  try {
-    window.localStorage.setItem(LAST_METHOD_KEY, method);
-  } catch {
-    // Storage unavailable: nothing to remember.
-  }
-}
-
-const subscribeNever = () => () => {};
-const serverMethod = () => null;
-
-function useLastMethod() {
-  return useSyncExternalStore(subscribeNever, readLastMethod, serverMethod);
-}
-
 const fieldInput = "h-11.5 rounded-xl bg-card px-3.5 dark:bg-input/30";
 const tallButton = "h-11.5 w-full rounded-xl text-[14.5px]";
-
-function LastUsedBadge({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "rounded-full bg-success/15 px-2 py-0.5 text-[10.5px] leading-normal font-semibold text-success",
-        className,
-      )}
-    >
-      {copy.lastUsed}
-    </span>
-  );
-}
-
-function GoogleIcon() {
-  return (
-    <svg className="size-4.5" viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
-    </svg>
-  );
-}
 
 function PasswordInput({
   id,
@@ -145,23 +87,16 @@ function PasswordInput({
   );
 }
 
-export function AuthCard({ mode, googleEnabled = false, initialError = null }: {
-  mode: "login" | "signup";
-  googleEnabled?: boolean;
-  initialError?: string | null;
-}) {
+export function AuthCard({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   // Inputs work from first paint; only the buttons wait for JavaScript, so a
   // pre-hydration submit can never post credentials as a plain form.
   const hydrated = useHydrated();
-  const lastMethod = useLastMethod();
   const signup = mode === "signup";
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(initialError);
-  const [googlePending, setGooglePending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockField, setCapsLockField] = useState<string | null>(null);
-  const busy = pending || googlePending;
 
   const capsLockFor = (field: string) => ({
     capsLock: capsLockField === field,
@@ -169,28 +104,9 @@ export function AuthCard({ mode, googleEnabled = false, initialError = null }: {
       setCapsLockField((current) => (on ? field : current === field ? null : current)),
   });
 
-  async function signInWithGoogle() {
-    if (busy) return;
-    setError(null);
-    setGooglePending(true);
-    try {
-      const result = await authClient.signIn.social();
-      if (result.error) {
-        setError(result.error.status === 429 ? copy.rateLimited : copy.googleFailed);
-        setGooglePending(false);
-        return;
-      }
-      // The browser is on its way to Google; remember the choice for next time.
-      rememberMethod("google");
-    } catch {
-      setError(copy.googleFailed);
-      setGooglePending(false);
-    }
-  }
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (pending) return;
     setError(null);
     const data = new FormData(event.currentTarget);
     const email = String(data.get("email") ?? "")
@@ -227,7 +143,6 @@ export function AuthCard({ mode, googleEnabled = false, initialError = null }: {
         setPending(false);
         return;
       }
-      rememberMethod("email");
       router.replace("/dashboard");
       router.refresh();
     } catch {
@@ -249,33 +164,10 @@ export function AuthCard({ mode, googleEnabled = false, initialError = null }: {
       <form
         method="post"
         onSubmit={submit}
-        aria-busy={busy}
+        aria-busy={pending}
         className="flex flex-col gap-4"
       >
-        {googleEnabled && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className={cn(tallButton, "relative gap-2.5")}
-              loading={googlePending}
-              disabled={!hydrated || busy}
-              onClick={() => void signInWithGoogle()}
-            >
-              <GoogleIcon />
-              {signup ? copy.googleSignup : copy.googleContinue}
-              {!signup && lastMethod === "google" && (
-                <LastUsedBadge className="absolute right-2.5" />
-              )}
-            </Button>
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span aria-hidden="true" className="h-px flex-1 bg-border" />
-              <span>{copy.orEmail}</span>
-              <span aria-hidden="true" className="h-px flex-1 bg-border" />
-            </div>
-          </>
-        )}
-        <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+        <fieldset disabled={pending} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
           {signup && (
             <Field className="gap-2">
               <FieldLabel htmlFor="name">{copy.name}</FieldLabel>
@@ -290,10 +182,7 @@ export function AuthCard({ mode, googleEnabled = false, initialError = null }: {
             </Field>
           )}
           <Field className="gap-2">
-            <div className="flex items-center justify-between gap-3">
-              <FieldLabel htmlFor="email">{copy.email}</FieldLabel>
-              {!signup && googleEnabled && lastMethod === "email" && <LastUsedBadge />}
-            </div>
+            <FieldLabel htmlFor="email">{copy.email}</FieldLabel>
             <Input
               className={fieldInput}
               id="email"
@@ -356,7 +245,7 @@ export function AuthCard({ mode, googleEnabled = false, initialError = null }: {
           className={cn(tallButton, "mt-1")}
           type="submit"
           loading={pending}
-          disabled={!hydrated || busy}
+          disabled={!hydrated || pending}
         >
           {signup ? copy.signup : copy.login}
         </Button>

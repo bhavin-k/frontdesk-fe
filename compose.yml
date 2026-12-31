@@ -8,7 +8,6 @@ services:
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3100}
       FRONTDESK_LOCAL_DOCKER: "true"
       RECRUITMENT_API_BASE_URL: http://frontdesk-api:8000
-      FRONTDESK_GOOGLE_SIGN_IN: ${FRONTDESK_GOOGLE_SIGN_IN:-false}
       RECRUITMENT_PROVIDER_MODE: ${FRONTDESK_PROVIDER_MODE:-real}
     ports:
       - "127.0.0.1:${FRONTDESK_WEB_PORT:-3100}:3100"

@@ -5,7 +5,6 @@ import { appOrigin } from "./config";
 
 export const ACCESS_COOKIE = "frontdesk.access";
 export const REFRESH_COOKIE = "frontdesk.refresh";
-export const GOOGLE_COOKIE = "frontdesk.google";
 export const REFRESH_SECONDS = 7 * 24 * 60 * 60;
 
 export type Tokens = { access_token: string; refresh_token: string; expires_in: number };

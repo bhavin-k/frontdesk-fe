@@ -13,21 +13,13 @@ async function request(path: string, body?: unknown) {
     { error: { status: response.status, code: payload.error?.code, message: payload.error?.message } };
 }
 
-async function google(link: boolean) {
-  const result = await request(link ? "google/link" : "google");
-  if (result.data?.url) window.location.assign(result.data.url);
-  return result;
-}
-
 export const authClient = {
   signIn: {
     email: (input: { email: string; password: string }) => request("login", input),
-    social: () => google(false),
   },
   signUp: {
     email: (input: { email: string; password: string; name: string }) => request("signup", input),
   },
-  linkSocial: () => google(true),
   signOut: () => request("logout"),
   useSession: () => useQuery<{ user: { name: string } }>({
     queryKey: ["frontdesk-auth-profile"],
