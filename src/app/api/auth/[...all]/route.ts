@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { appOrigin } from "@/lib/auth/config";
-import { ACCESS_COOKIE, backendAuth, clientAddress, REFRESH_COOKIE, setAuthCookie, setTokens, type Tokens } from "@/lib/auth/server";
+import { ACCESS_COOKIE, backendAuth, clientAddress, REFRESH_COOKIE, setAuthCookie, setTokens } from "@/lib/auth/server";
 import { readBody } from "@/lib/recruitment/http";
 
 type Context = { params: Promise<{ all: string[] }> };
@@ -20,13 +20,6 @@ function json(body: unknown, status = 200) {
 
 const BUSINESS_COOKIE = "recruitment-business";
 
-// shortcut: the API has no revoke-by-refresh-token endpoint, so logout trades the refresh token for an access token first; use that endpoint once it exists.
-async function accessFromRefresh(refresh?: string) {
-  if (!refresh) return undefined;
-  const result = await backendAuth("sessions/refresh", "POST", { token: refresh });
-  return result.ok ? (await result.json() as Tokens).access_token : undefined;
-}
-
 function unavailable() {
   return json({ error: { code: "AUTH_UNAVAILABLE", message: "Sign-in is temporarily unavailable." } }, 503);
 }
@@ -37,8 +30,9 @@ export async function POST(request: NextRequest, context: Context) {
   const access = request.cookies.get(ACCESS_COOKIE)?.value;
   try {
     if (path === "logout") {
-      const token = access ?? await accessFromRefresh(request.cookies.get(REFRESH_COOKIE)?.value);
-      if (token) await backendAuth("sessions/current", "DELETE", undefined, token);
+      const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
+      if (refresh) await backendAuth("sessions/revoke", "POST", { token: refresh }, undefined, clientAddress(request.headers));
+      else if (access) await backendAuth("sessions/current", "DELETE", undefined, access);
       const response = json({ signedOut: true });
       setAuthCookie(response, ACCESS_COOKIE, "", 0);
       setAuthCookie(response, REFRESH_COOKIE, "", 0);

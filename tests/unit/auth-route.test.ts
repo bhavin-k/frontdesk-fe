@@ -55,20 +55,31 @@ describe("auth bridge", () => {
 
   it("revokes the session with the refresh token when the access cookie has lapsed", async () => {
     vi.stubEnv("APP_BASE_URL", origin);
-    const fetcher = vi.fn<typeof fetch>(async (url) => String(url).endsWith("/sessions/refresh")
-      ? Response.json({ access_token: "fresh-access", refresh_token: "next", token_type: "bearer", expires_in: 900 })
-      : new Response(null, { status: 204 }));
+    vi.stubEnv("FRONTDESK_PROXY_SECRET", "fixture-secret");
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetcher);
-    const response = await post("logout", {}, { cookie: "frontdesk.refresh=" + "r".repeat(43) + "; recruitment-business=tenant" });
+    const response = await post("logout", {}, { cookie: "frontdesk.refresh=" + "r".repeat(43) + "; recruitment-business=tenant", "x-forwarded-for": "203.0.113.9" });
     expect(await response.json()).toEqual({ signedOut: true });
-    const [[refreshUrl, refreshInit], [logoutUrl, logoutInit]] = fetcher.mock.calls;
-    expect(String(refreshUrl)).toMatch(/\/auth\/sessions\/refresh$/);
-    expect(JSON.parse(String(refreshInit?.body))).toEqual({ token: "r".repeat(43) });
-    expect(String(logoutUrl)).toMatch(/\/auth\/sessions\/current$/);
-    expect(logoutInit).toMatchObject({ method: "DELETE", headers: { authorization: "Bearer fresh-access" } });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(String(url)).toMatch(/\/auth\/sessions\/revoke$/);
+    expect(init).toMatchObject({ method: "POST", headers: { "x-frontdesk-client-ip": "203.0.113.9" } });
+    expect(init?.headers).not.toHaveProperty("authorization");
+    expect(JSON.parse(String(init?.body))).toEqual({ token: "r".repeat(43) });
     const cookies = response.headers.getSetCookie().join("\n");
     expect(cookies).toMatch(/frontdesk\.refresh=;/);
     expect(cookies).toMatch(/recruitment-business=;/);
+  });
+
+  it("ends the current session with only an access cookie", async () => {
+    vi.stubEnv("APP_BASE_URL", origin);
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetcher);
+    const response = await post("logout", {}, { cookie: "frontdesk.access=access" });
+    expect(await response.json()).toEqual({ signedOut: true });
+    const [url, init] = fetcher.mock.calls[0];
+    expect(String(url)).toMatch(/\/auth\/sessions\/current$/);
+    expect(init).toMatchObject({ method: "DELETE", headers: { authorization: "Bearer access" } });
   });
 
   it("rejects unknown auth paths", async () => {
