@@ -37,6 +37,7 @@ const rules = [
   ["GET", `${tenant}/phase2/matches/${uuid}/${uuid}`],
   ["POST", `${tenant}/phase2/matches/${uuid}/${uuid}/decision`],
   ["GET", `${tenant}/ats/inbox`],
+  ["POST", `${tenant}/ats/alerts/${uuid}`],
   ["POST", `${tenant}/ats/phones/${uuid}`],
   ["POST", `${tenant}/ats/applications/${uuid}/mail`],
   ["GET", `${tenant}/ats/pipeline`],

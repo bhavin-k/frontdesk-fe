@@ -10,12 +10,13 @@ import { api, displayTime } from "@/features/recruitment/api";
 import { Button } from "@/components/ui/button";
 import { workspacePath } from "@/features/bulk-intake/workspace";
 
-type Alert = { id:string; label:string; application_id?:string; revision_id?:string; path?:string; created_at:string };
+type Alert = { id:string; label:string; application_id?:string; revision_id?:string; path?:string; created_at:string;
+  action?:"confirm_withdrawal"|"confirm_opt_out"|null; resolution?:string|null };
 type Contact = { phone:string; id:string; name:string; email:string; phone_e164:string|null; pending_phone:string|null; status:string;
   application_id:string; resume_revision_id:string; title:string };
 type Inbox = { alerts:Alert[]; reviews:Contact[] };
 const reviewPath = "/dashboard/miscellaneous";
-const linkFor = (item:Alert) => item.revision_id ? workspacePath+"/cvs/"+item.revision_id : item.label.startsWith("Shared phone") ? reviewPath :
+const linkFor = (item:Alert) => item.revision_id ? workspacePath+"/cvs/"+item.revision_id : item.action || item.label.startsWith("Shared phone") ? reviewPath :
   item.application_id ? "/dashboard/pipeline/"+item.application_id : "/dashboard/pipeline";
 
 export function Notifications() {
@@ -119,5 +120,36 @@ export function PhoneReview({embedded=false}:{embedded?:boolean}){
             <Button disabled={busy || (c.status==="allowed" && !!(c.phone_e164 || c.pending_phone))} onClick={()=>void decide(c,"allow")}>{c.status!=="allowed"?"Allow":c.phone_e164||c.pending_phone?"Allowed":"Apply approved number"}</Button>
             <Button variant="outline" disabled={busy} onClick={()=>void decide(c,"reject")}>Reject number</Button>
           </div></article>)}</div></section>)}
+  </section>;
+}
+
+/** HR confirms withdrawals that only the candidate's sender address vouches for, so a spoofed email cannot withdraw anyone. */
+export function WithdrawalReview(){
+  const {base}=useBusiness();
+  const {data,refetch}=useResource<Inbox>("/ats/inbox",{poll:true});
+  const [busy,setBusy]=useState(false);
+  const pending=data?.alerts.filter(item=>item.action && !item.resolution)??[];
+  async function decide(item:Alert,decision:"confirm"|"dismiss"){
+    if(!base || busy) return;
+    setBusy(true);
+    try {
+      await api(base+"/ats/alerts/"+item.id,{method:"POST",body:JSON.stringify({decision})});
+      toast.success(decision==="confirm"?"Withdrawal applied.":"Alert dismissed. The application stays open.");
+      await refetch();
+    } catch(e){toast.error((e as Error).message);}
+    finally {setBusy(false);}
+  }
+  if(!pending.length) return null;
+  return <section className="space-y-3 rounded-xl border bg-card p-5">
+    <h2 className="text-lg font-semibold">Possible withdrawals</h2>
+    <p className="text-sm text-muted-foreground">Only the sender address links these emails to the candidate. Check the conversation before withdrawing the application.</p>
+    {pending.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-sm">
+      <div><p className="font-medium">{item.label}</p><time className="text-xs text-muted-foreground" dateTime={item.created_at}>{displayTime(item.created_at)}</time></div>
+      <div className="flex flex-wrap items-center gap-2">
+        {item.application_id && <Link href={"/dashboard/pipeline/"+item.application_id} className="underline">Open application</Link>}
+        <Button size="sm" disabled={busy} onClick={()=>void decide(item,"confirm")}>{item.action==="confirm_opt_out"?"Confirm opt-out":"Confirm withdrawal"}</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={()=>void decide(item,"dismiss")}>Dismiss</Button>
+      </div>
+    </article>)}
   </section>;
 }

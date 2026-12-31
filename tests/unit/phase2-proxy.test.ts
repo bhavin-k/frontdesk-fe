@@ -134,6 +134,17 @@ describe("Phase 2 server bridge", () => {
   });
 });
 
+it("forwards an HR decision on a withdrawal alert", async () => {
+  const fetcher = vi.fn<typeof fetch>(async () => Response.json({ status: "dismissed" }));
+  const path = ["tenants", tenant, "ats", "alerts", file];
+  const request = new Request(origin + "/api/recruitment/" + path.join("/"), {
+    method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ decision: "dismiss" }),
+  });
+  const response = await forwardRecruitmentRequest(request, path, { token: "fixture-session", baseURL, origin, fetcher });
+  expect(await response.json()).toEqual({ status: "dismissed" });
+  expect(String(fetcher.mock.calls[0][0])).toBe(baseURL + "/api/v1/" + path.join("/"));
+});
+
 describe("recruitment bridge timeouts", () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
   const audioPath = ["tenants", tenant, "ats", "screenings", batch, "attempts", file, "audio"];

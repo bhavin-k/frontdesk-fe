@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Inbox, MailQuestion, UsersRound } from "lucide-react";
-import { PhoneReview } from "@/features/ats/notifications";
+import { PhoneReview, WithdrawalReview } from "@/features/ats/notifications";
 import { workspacePath } from "@/features/bulk-intake/workspace";
 import type { IncomingEmail } from "@/features/bulk-intake/types";
 import { useBusiness } from "@/features/dashboard/business-context";
@@ -45,6 +45,7 @@ export default function Miscellaneous() {
   if (business?.role === "viewer") return <p>Recruiter access is required.</p>;
   return <main className="space-y-6">
     <h1 className="type-page-title">Miscellaneous</h1>
+    <WithdrawalReview />
     <section className="space-y-4 rounded-xl border bg-card p-5">
       <h2 className="flex items-center gap-2 text-lg font-semibold"><UsersRound size={19}/>Possible duplicates</h2>
       {data?.conflicts.map(file => <Link key={file.id} href={workspacePath+"/files/"+file.id}
