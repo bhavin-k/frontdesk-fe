@@ -13,11 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel, FieldDescription } from "@/components/ui/field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EmailCodeStep } from "@/components/email-code-step";
 
-const fieldInput = "h-11.5 rounded-xl bg-card px-3.5 dark:bg-input/30";
-const tallButton = "h-11.5 w-full rounded-xl text-[14.5px]";
+export const fieldInput = "h-11.5 rounded-xl bg-card px-3.5 dark:bg-input/30";
+export const tallButton = "h-11.5 w-full rounded-xl text-[14.5px]";
 
-function PasswordInput({
+export function PasswordInput({
   id,
   name,
   visible,
@@ -97,6 +98,7 @@ export function AuthCard({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockField, setCapsLockField] = useState<string | null>(null);
+  const [codeEmail, setCodeEmail] = useState<string | null>(null);
 
   const capsLockFor = (field: string) => ({
     capsLock: capsLockField === field,
@@ -127,6 +129,13 @@ export function AuthCard({ mode }: { mode: "login" | "signup" }) {
       const result = signup
         ? await authClient.signUp.email({ name, email, password })
         : await authClient.signIn.email({ email, password });
+      if (result.error?.code === "EMAIL_UNVERIFIED") {
+        // The password was right; send a fresh code and continue on the code step.
+        await authClient.resendCode({ email });
+        setCodeEmail(email);
+        setPending(false);
+        return;
+      }
       if (result.error) {
         const code = result.error.code ?? "";
         const message =
@@ -143,6 +152,11 @@ export function AuthCard({ mode }: { mode: "login" | "signup" }) {
         setPending(false);
         return;
       }
+      if (signup) {
+        setCodeEmail(result.data.email ?? email);
+        setPending(false);
+        return;
+      }
       router.replace("/dashboard");
       router.refresh();
     } catch {
@@ -150,6 +164,8 @@ export function AuthCard({ mode }: { mode: "login" | "signup" }) {
       setPending(false);
     }
   }
+
+  if (codeEmail) return <EmailCodeStep email={codeEmail} onChangeEmail={() => setCodeEmail(null)} />;
 
   return (
     <div className="flex w-full flex-col gap-7">

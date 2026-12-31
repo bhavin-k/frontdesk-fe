@@ -33,6 +33,7 @@ test-results/
 *.test.*
 *.spec.*
 !/tests/unit/phase2-proxy.test.ts
+!/tests/unit/auth-route.test.ts
 
 # Temporary files, database exports and editor backups
 *.tmp

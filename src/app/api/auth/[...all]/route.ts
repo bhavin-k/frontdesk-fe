@@ -1,9 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { appOrigin } from "@/lib/auth/config";
-import { ACCESS_COOKIE, backendAuth, REFRESH_COOKIE, setAuthCookie, setTokens } from "@/lib/auth/server";
+import { ACCESS_COOKIE, backendAuth, clientAddress, REFRESH_COOKIE, setAuthCookie, setTokens } from "@/lib/auth/server";
 import { readBody } from "@/lib/recruitment/http";
 
 type Context = { params: Promise<{ all: string[] }> };
+
+const backendPaths: Record<string, string> = {
+  login: "sessions",
+  signup: "users",
+  "email-code": "email-codes",
+  "email-code/verify": "email-codes/verify",
+  "forgot-password": "password-resets",
+  "reset-password": "password-resets/confirm",
+};
 
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -25,13 +34,15 @@ export async function POST(request: NextRequest, context: Context) {
       setAuthCookie(response, REFRESH_COOKIE, "", 0);
       return response;
     }
-    if (path !== "login" && path !== "signup") return json({ error: { code: "NOT_FOUND" } }, 404);
+    const backendPath = Object.hasOwn(backendPaths, path) ? backendPaths[path] : undefined;
+    if (!backendPath) return json({ error: { code: "NOT_FOUND" } }, 404);
     const raw = await readBody(request, 8192);
     if (!raw) return json({ error: { code: "INVALID_BODY" } }, 400);
     const body: unknown = JSON.parse(new TextDecoder().decode(raw));
-    const result = await backendAuth(path === "login" ? "sessions" : "users", "POST", body);
+    const result = await backendAuth(backendPath, "POST", body, undefined, clientAddress(request.headers));
+    if (result.status === 204) return json({ done: true });
     const data = await result.json();
-    if (!result.ok) return json(data, result.status);
+    if (!result.ok || !data.access_token) return json(data, result.status);
     const response = json({ signedIn: true });
     setTokens(response, data);
     return response;

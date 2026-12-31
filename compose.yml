@@ -9,6 +9,7 @@ services:
       FRONTDESK_LOCAL_DOCKER: "true"
       RECRUITMENT_API_BASE_URL: http://frontdesk-api:8000
       RECRUITMENT_PROVIDER_MODE: ${FRONTDESK_PROVIDER_MODE:-real}
+      FRONTDESK_PROXY_SECRET: ${FRONTDESK_PROXY_SECRET:-}
     ports:
       - "127.0.0.1:${FRONTDESK_WEB_PORT:-3100}:3100"
     networks:
