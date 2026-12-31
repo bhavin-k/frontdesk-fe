@@ -25,7 +25,6 @@ For native frontend development, copy `.env.example` to `.env.local`, set the AP
 | `src/lib/` | Auth, allowlisted FastAPI forwarding, and utilities |
 | `public/locales/en/` | English interface text |
 | `tests/` | Frontend unit tests |
-| `vendor/` | [LobbyStack UI provenance](vendor/lobbystack-ui.json) and [MIT notice](vendor/LobbyStack-MIT.txt) |
 
 The browser sends an HttpOnly session cookie to Next.js. Next.js forwards the validated session to allowlisted FastAPI endpoints. FastAPI enforces business membership and database row-level security. Keep database credentials, provider secrets, and bearer tokens on the server.
 
