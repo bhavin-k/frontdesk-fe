@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -23,26 +24,32 @@ export function CandidateBooking({ token }: { token: string }) {
   const [saved, setSaved] = useState("");
   const [cancelled, setCancelled] = useState(false);
   const [review, setReview] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [error, setError] = useState("");
+
+  /** Loads the booking and returns a problem message instead of throwing. */
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const res = await fetch(url, { signal, cache: "no-store" });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error?.message ?? "This booking link is unavailable.");
+      if (payload.held_slot) {
+        payload.slots = [payload.held_slot, ...payload.slots.filter((time:string) => time !== payload.held_slot)];
+      }
+      setSlot((current) => current && payload.slots.includes(current) ? current : payload.held_slot ?? "");
+      setData(payload);
+    } catch (cause) {
+      return cause instanceof Error ? cause.message : "Booking is unavailable.";
+    }
+  }, [url]);
 
   useEffect(() => {
     const signal = new AbortController();
-    void (async () => {
-      try {
-        const res = await fetch(url, { signal: signal.signal, cache: "no-store" });
-        const payload = await res.json();
-        if (!res.ok) throw new Error(payload.error?.message ?? "This booking link is unavailable.");
-        if (payload.held_slot) {
-          setSlot(payload.held_slot);
-          payload.slots = [payload.held_slot, ...payload.slots.filter((time:string) => time !== payload.held_slot)];
-        }
-        setData(payload);
-      } catch (cause) {
-        if (!signal.signal.aborted) setError(cause instanceof Error ? cause.message : "Booking is unavailable.");
-      }
-    })();
+    void load(signal.signal).then((problem) => {
+      if (problem && !signal.signal.aborted) setError(problem);
+    });
     return () => signal.abort();
-  }, [url]);
+  }, [load]);
 
   async function submit(withdraw: boolean) {
     setBusy(true);
@@ -60,6 +67,8 @@ export function CandidateBooking({ token }: { token: string }) {
       else setSaved(payload.starts_at);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Booking could not be updated.");
+      // The chosen time may have been taken meanwhile; the submit error above stays on screen.
+      if (!withdraw) await load();
     } finally {
       setBusy(false);
     }
@@ -89,7 +98,11 @@ export function CandidateBooking({ token }: { token: string }) {
           {!review && !saved && data.confirm_phone && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">Enter the new phone number you gave your recruiter. {data.held_slot ? "Keep the time shown or choose another time." : "Choose a time for your call."} Your call will stay on hold until you confirm.</p>}
           {booked && <div className="rounded-lg border bg-muted/30 p-4">
             <p role="status"><strong>Booked</strong> · {format.format(new Date(booked))}</p>
-            <Button className="mt-3" variant="outline" disabled={busy} onClick={() => void submit(true)}>Cancel and withdraw consent</Button>
+            <Button className="mt-3" variant="outline" disabled={busy} onClick={() => setConfirmCancel(true)}>Cancel and withdraw consent</Button>
+            <ConfirmActionDialog open={confirmCancel} onOpenChange={setConfirmCancel} pending={busy}
+              title="Cancel your screening?" description="Your booked time is released and Frontdesk will not call you."
+              cancelLabel="Keep my booking" confirmLabel="Cancel screening" confirmVariant="destructive"
+              onConfirm={() => submit(true)} />
           </div>}
           {!review && !saved && (!booked || data.can_reschedule) && (data.slots.length ? <form className="space-y-4"
             onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
