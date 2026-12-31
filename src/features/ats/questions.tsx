@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useBusiness } from "@/features/dashboard/business-context";
 import { EmptyState, ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
+import { RefreshFailed } from "@/components/refresh-failed";
 import { BackLink, Pagination, SearchBox, useListControls } from "@/features/bulk-intake/list-controls";
 import { api } from "@/features/recruitment/api";
 import { ScreeningInformation } from "./screening-information";
@@ -48,8 +49,12 @@ export function ScreeningQuestions() {
   const detail = useResource<BankDetail>(endpoint + "/" + edit, { enabled: Boolean(edit) });
   if (edit) {
     if (detail.isPending) return <TableCardSkeleton />;
-    if (detail.error) return <ErrorNotice error={detail.error} retry={() => void detail.refetch()} />;
-    if (detail.data) return <QuestionEditor key={detail.data.id} opening={opening} initial={detail.data} />;
+    if (detail.error && !detail.data) return <ErrorNotice error={detail.error} retry={() => void detail.refetch()} />;
+    // Keep the editor mounted when a background refetch fails, so unsaved edits survive.
+    if (detail.data) return <>
+      {detail.error && <RefreshFailed retry={() => void detail.refetch()} retrying={detail.isFetching} />}
+      <QuestionEditor key={detail.data.id} opening={opening} initial={detail.data} />
+    </>;
   }
   if (opening || params.get("new")) return <QuestionEditor key={opening ?? "new"} opening={opening} />;
   return <QuestionBankLibrary />;

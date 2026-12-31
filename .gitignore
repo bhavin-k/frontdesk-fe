@@ -34,6 +34,10 @@ test-results/
 *.spec.*
 !/tests/unit/phase2-proxy.test.ts
 !/tests/unit/auth-route.test.ts
+!/tests/unit/business-fallback.test.tsx
+!/tests/unit/search-box.test.tsx
+!/tests/unit/application-actions.test.tsx
+!/tests/unit/screening-needs-review.test.tsx
 
 # Temporary files, database exports and editor backups
 *.tmp

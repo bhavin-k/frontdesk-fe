@@ -3,6 +3,7 @@
   "loading": {
     "loading": "Loading…",
     "retry": "Retry",
+    "refreshFailed": "Couldn't refresh. Showing the last loaded data.",
     "saving": "Saving…"
   },
   "errors": {

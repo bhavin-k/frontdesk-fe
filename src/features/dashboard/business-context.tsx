@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
+import { RefreshFailed } from "@/components/refresh-failed";
 
 type BusinessContext = {
   memberships: Membership[];
@@ -38,6 +39,7 @@ type BusinessContext = {
   base: string | null;
   userId: string;
   pending: boolean;
+  fetching: boolean;
   error: Error | null;
   refresh: () => void;
   switchBusiness: (id: string) => void;
@@ -122,13 +124,14 @@ export function BusinessProvider({
     staleTime: 30000,
   });
   const memberships = identity.data?.memberships ?? [];
-  const business = selected
-    ? (memberships.find((item) => item.tenant_id === selected) ?? null)
-    : (memberships[0] ?? null);
-  const defaultBusinessId = !selected ? business?.tenant_id : undefined;
+  // A stale cookie (left by a removed membership) falls back to the first business instead of the create form.
+  const business = memberships.find((item) => item.tenant_id === selected) ?? memberships[0] ?? null;
+  // Wait for an in-flight refetch so a business created a moment ago is not overwritten.
+  const fallbackBusinessId = business && business.tenant_id !== selected && !identity.isFetching
+    ? business.tenant_id : undefined;
   useEffect(() => {
-    if (defaultBusinessId) rememberBusiness(defaultBusinessId);
-  }, [defaultBusinessId]);
+    if (fallbackBusinessId) rememberBusiness(fallbackBusinessId);
+  }, [fallbackBusinessId]);
   const switchBusiness = (id: string) => {
     setSelected(id);
     rememberBusiness(id);
@@ -146,6 +149,7 @@ export function BusinessProvider({
         base: business ? tenantPath(business.tenant_id) : null,
         userId,
         pending: identity.isPending,
+        fetching: identity.isFetching,
         error: identity.error,
         refresh: () => {
           void identity.refetch();
@@ -189,7 +193,7 @@ export function BusinessBoundary({ children }: { children: ReactNode }) {
   const state = useBusiness();
   const { t } = useTranslation("dashboard");
   if (state.pending) return <TableCardSkeleton />;
-  if (state.error)
+  if (state.error && !state.business)
     return (
       <Alert variant="destructive">
         <AlertDescription className="flex flex-col gap-3">
@@ -226,6 +230,7 @@ export function BusinessBoundary({ children }: { children: ReactNode }) {
     );
   return (
     <div key={state.business.tenant_id} className="min-w-0">
+      {state.error && <RefreshFailed retry={state.refresh} retrying={state.fetching} />}
       {children}
     </div>
   );
