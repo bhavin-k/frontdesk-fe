@@ -53,6 +53,24 @@ describe("auth bridge", () => {
     expect(response.headers.get("set-cookie")).toMatch(/frontdesk\.access=access;[^;]*;[^;]*; Max-Age=840;/);
   });
 
+  it("revokes the session with the refresh token when the access cookie has lapsed", async () => {
+    vi.stubEnv("APP_BASE_URL", origin);
+    const fetcher = vi.fn<typeof fetch>(async (url) => String(url).endsWith("/sessions/refresh")
+      ? Response.json({ access_token: "fresh-access", refresh_token: "next", token_type: "bearer", expires_in: 900 })
+      : new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetcher);
+    const response = await post("logout", {}, { cookie: "frontdesk.refresh=" + "r".repeat(43) + "; recruitment-business=tenant" });
+    expect(await response.json()).toEqual({ signedOut: true });
+    const [[refreshUrl, refreshInit], [logoutUrl, logoutInit]] = fetcher.mock.calls;
+    expect(String(refreshUrl)).toMatch(/\/auth\/sessions\/refresh$/);
+    expect(JSON.parse(String(refreshInit?.body))).toEqual({ token: "r".repeat(43) });
+    expect(String(logoutUrl)).toMatch(/\/auth\/sessions\/current$/);
+    expect(logoutInit).toMatchObject({ method: "DELETE", headers: { authorization: "Bearer fresh-access" } });
+    const cookies = response.headers.getSetCookie().join("\n");
+    expect(cookies).toMatch(/frontdesk\.refresh=;/);
+    expect(cookies).toMatch(/recruitment-business=;/);
+  });
+
   it("rejects unknown auth paths", async () => {
     vi.stubEnv("APP_BASE_URL", origin);
     expect((await post("constructor", {})).status).toBe(404);
