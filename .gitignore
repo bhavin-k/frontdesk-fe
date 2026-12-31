@@ -41,6 +41,7 @@ test-results/
 !/tests/unit/screening-needs-review.test.tsx
 !/tests/unit/consent-withdrawal.test.tsx
 !/tests/unit/screening-catalog.test.tsx
+!/tests/unit/mailbox-reconnect-banner.test.tsx
 
 # Temporary files, database exports and editor backups
 *.tmp

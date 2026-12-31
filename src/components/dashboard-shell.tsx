@@ -30,6 +30,7 @@ import { SiteHeader } from "./site-header";
 import { NavUser } from "./nav-user";
 import { BusinessBoundary, useBusiness } from "@/features/dashboard/business-context";
 import { MatchNotifications, workspacePath } from "@/features/bulk-intake/workspace";
+import { MailboxReconnectBanner } from "@/features/ats/mailbox-reconnect-banner";
 import { Alert, AlertDescription } from "./ui/alert";
 
 type NavigationItem = { key: string; path: string; Icon: LucideIcon; aliases?: string[]; hr?: boolean };
@@ -195,7 +196,7 @@ export function DashboardShell({
             tabIndex={-1}
             className="mx-auto flex w-full flex-1 flex-col px-4 pt-6 pb-8 after:block after:h-10 after:shrink-0 after:content-[''] md:px-8 md:pt-8 md:after:h-12"
           >
-            <BusinessBoundary><MatchNotifications />{children}</BusinessBoundary>
+            <BusinessBoundary><MatchNotifications /><MailboxReconnectBanner />{children}</BusinessBoundary>
           </div>
         </SidebarInset>
       </SidebarProvider>
