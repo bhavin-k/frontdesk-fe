@@ -144,7 +144,7 @@ export function JobPage({ opening }: { opening: string }) {
           </TabsContent>
           {editable && <TabsContent value="requirements">
             <div className={current.file_id ? layout : "max-w-3xl"}>
-              <JDForm key={current.revision_id} job={current} indexing={publishing} reload={job.refetch} />
+              <JDForm key={current.id} job={current} indexing={publishing} reload={job.refetch} />
               {current.file_id && <EvidenceViewer file={current.file_id} count={current.pages.length} page={page}
                 savedPages={current.pages} onPage={setPage} title="Source document" />}
             </div>

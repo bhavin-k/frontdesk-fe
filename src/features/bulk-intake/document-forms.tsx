@@ -89,7 +89,12 @@ export function JDForm({ job, indexing, reload }: {
   const [pendingAction, setPendingAction] = useState<"save" | "publish">();
   const busy = pendingAction !== undefined;
   const [error, setError] = useState<Error>();
+  // The last draft this form saved, used until a reload shows it, so a retry after a failed publish
+  // or reload builds on the new revision instead of the stale job.
+  const [saved, setSaved] = useState<{ revision: string; facts: JobDetails["facts"]; additional: string }>();
   const facts = job.facts;
+  const latest = saved && saved.revision !== job.revision_id
+    ? saved : { revision: job.revision_id, facts, additional: job.additional_details ?? "" };
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -97,22 +102,23 @@ export function JDForm({ job, indexing, reload }: {
     const publish = event.nativeEvent.submitter?.getAttribute("value") === "publish";
     const form = new FormData(event.currentTarget);
     const values = {
-      ...facts, title: String(form.get("title")).trim(), summary: String(form.get("summary")).trim(),
+      ...latest.facts, title: String(form.get("title")).trim(), summary: String(form.get("summary")).trim(),
       required: lines(form, "required"), preferred: lines(form, "preferred"),
       minimum_months: months(form, "minimum_months"), relevant_months: months(form, "relevant_months"),
     };
     const additional = String(form.get("additional_details") ?? "").trim();
     if (!values.title) return;
     const path = base + "/phase2/jds/" + job.id;
-    let revision = job.revision_id;
+    let revision = latest.revision;
     setPendingAction(publish ? "publish" : "save");
     setError(undefined);
     try {
-      if (JSON.stringify(values) !== JSON.stringify(facts) || additional !== (job.additional_details ?? "")) {
+      if (JSON.stringify(values) !== JSON.stringify(latest.facts) || additional !== latest.additional) {
         const next = await api<{ revision_id: string }>(path, {
           method: "PATCH", body: JSON.stringify({ revision_id: revision, facts: values, additional_details: additional }),
         });
         revision = next.revision_id;
+        setSaved({ revision, facts: values, additional });
       }
       if (publish) {
         await api(path + "/publish", { method: "POST", body: JSON.stringify({ revision_id: revision }) });
@@ -120,11 +126,12 @@ export function JDForm({ job, indexing, reload }: {
       } else {
         toast.success(revision !== job.revision_id ? "JD draft saved" : "No changes to save");
       }
+      // Reload only after success; on failure the typed values and the error stay on screen.
+      await reload();
+      refresh();
     } catch (cause) {
       setError(cause as Error);
     } finally {
-      await reload();
-      refresh();
       setPendingAction(undefined);
     }
   }
