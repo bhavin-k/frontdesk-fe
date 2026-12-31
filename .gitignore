@@ -40,6 +40,7 @@ test-results/
 !/tests/unit/application-actions.test.tsx
 !/tests/unit/screening-needs-review.test.tsx
 !/tests/unit/consent-withdrawal.test.tsx
+!/tests/unit/screening-catalog.test.tsx
 
 # Temporary files, database exports and editor backups
 *.tmp

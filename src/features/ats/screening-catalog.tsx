@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { ArrowUpRight, BriefcaseBusiness, Headphones } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
@@ -23,6 +24,16 @@ const statuses = {
   in_progress: ["In progress", "bg-blue-500/10 text-blue-700 dark:text-blue-300"],
 } as const;
 
+// Leaves room for the sticky page header when the results are scrolled into view.
+const VISIBLE_TOP_MARGIN_PX = 120;
+
+function revealResults(results: HTMLElement) {
+  const { top } = results.getBoundingClientRect();
+  if (top >= 0 && top <= window.innerHeight - VISIBLE_TOP_MARGIN_PX) return;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  results.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+}
+
 export function ScreeningCatalog() {
   const controls = useListControls();
   const opening = controls.params.get("opening") ?? "";
@@ -38,6 +49,18 @@ export function ScreeningCatalog() {
   const total = openings.reduce((sum, row) => sum + row.total, 0);
   const completed = openings.reduce((sum, row) => sum + row.completed, 0);
   const attention = openings.reduce((sum, row) => sum + row.attention, 0);
+  const results = useRef<HTMLElement>(null);
+  // Picking an opening reloads the list, so the scroll waits until the new results render.
+  const revealPending = useRef(false);
+  useEffect(() => {
+    if (!revealPending.current || !data || !results.current) return;
+    revealPending.current = false;
+    revealResults(results.current);
+  }, [data]);
+  function chooseOpening(id: string) {
+    revealPending.current = true;
+    controls.change({ opening: id });
+  }
 
   return <section className="space-y-5">
     <PageIntro title="Screening" description="Review screening calls by job opening, listen to recordings and inspect candidate scores." />
@@ -53,13 +76,13 @@ export function ScreeningCatalog() {
     {data && <div className="grid items-start gap-4 xl:grid-cols-[minmax(14rem,1fr)_minmax(0,3fr)]">
       <section className="rounded-xl border bg-card p-3" aria-label="Job openings">
         <h2 className="px-2 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Job openings</h2>
-        <div className="flex max-h-96 flex-col gap-1 overflow-y-auto overscroll-contain">
-          <button type="button" aria-pressed={!opening} onClick={() => controls.change({ opening: "" })}
+        <div className="flex max-h-96 flex-col gap-1 overflow-y-auto">
+          <button type="button" aria-pressed={!opening} onClick={() => chooseOpening("")}
             className={cn("flex items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-medium", !opening ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
             All openings <span className="tabular-nums">{total}</span>
           </button>
           {openings.map(job => <button key={job.id} type="button" aria-pressed={opening === job.id}
-            onClick={() => controls.change({ opening: job.id })}
+            onClick={() => chooseOpening(job.id)}
             className={cn("flex items-start gap-2 rounded-lg px-3 py-2.5 text-left text-sm", opening === job.id ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
             <BriefcaseBusiness size={16} className="mt-0.5 shrink-0" />
             <span className="min-w-0 flex-1"><span className="block font-medium">{job.title}</span>
@@ -68,7 +91,7 @@ export function ScreeningCatalog() {
           </button>)}
         </div>
       </section>
-      <section className="min-w-0 overflow-hidden rounded-xl border bg-card">
+      <section ref={results} aria-label="Screening calls" className="min-w-0 scroll-mt-28 overflow-hidden rounded-xl border bg-card">
         <div className="flex flex-wrap items-center gap-3 p-4">
           <SearchBox value={search} label="Find candidate or opening" onChange={value => controls.change({ q: value })} />
           <SelectFilter label="Status" value={status} onChange={value => controls.change({ status: value })}>
