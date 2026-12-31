@@ -45,3 +45,5 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+CI (`.github/workflows/ci.yml`) runs these steps in `node:26-bookworm-slim` with `npm ci --ignore-scripts` on pushes and pull requests to `development` and `main`. The security guard runs the base branch's `tools/check_no_autorun.py` on pull requests; keep branch protection requiring code owner review so a pull request cannot change the workflow unreviewed.
