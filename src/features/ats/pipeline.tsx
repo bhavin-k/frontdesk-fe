@@ -285,14 +285,19 @@ function mailLabel(kind?:string,status?:string){
   return kind?.replace(/^reply:/,"").split(":")[0].replaceAll("_"," ") || "Email";
 }
 
+type ApplicationAction = "interview" | "reschedule_interview" | "reject" | "log_call" | "pause" | "resume" | "reschedule";
+
 export function ApplicationPage({ id }: { id: string }) {
   const { t } = useTranslation("dashboard");
   const controls = useListControls();
   const { base } = useBusiness();
   const result = useResource<Application>("/ats/applications/" + id, { poll: true });
-  const [action, setAction] = useState<"interview" | "reschedule_interview" | "reject" | "log_call" | "pause" | "resume" | "reschedule">();
-  const [note, setNote] = useState("");
-  const [interviewAt, setInterviewAt] = useState("");
+  // Each opened action gets its own note and request id: a note never carries into another action's
+  // message, and a retry reuses the id so the backend does not send the email twice.
+  const [draft, setDraft] = useState<{ action: ApplicationAction; note: string; interviewAt: string; requestId: string }>();
+  const action = draft?.action;
+  const note = draft?.note ?? "";
+  const interviewAt = draft?.interviewAt ?? "";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<Error>();
   const [notice, setNotice] = useState("");
@@ -303,22 +308,31 @@ export function ApplicationPage({ id }: { id: string }) {
   const replaceTest = row?.mail_test_mode === false
     && row.screening_status === "invited" && row.invite_status === "captured";
 
+  function openAction(next: ApplicationAction) {
+    if (next === action) return;
+    setError(undefined);
+    setDraft({ action: next, note: "", interviewAt: "", requestId: crypto.randomUUID() });
+  }
+
+  function closeAction() {
+    setDraft(undefined);
+    setError(undefined);
+  }
+
   async function save() {
-    if (!action || !base || !note.trim() || (interviewAction && !interviewAt)) return;
+    if (!draft || !action || !base || !note.trim() || (interviewAction && !interviewAt)) return;
     setSaving(true);
     setError(undefined);
     try {
       await api(base + "/ats/applications/" + id + "/actions", {
         method: "POST", body: JSON.stringify({
-          action, note, request_id: crypto.randomUUID(),
+          action, note, request_id: draft.requestId,
           interview_at: interviewAction ? new Date(interviewAt + ":00+05:30").toISOString() : undefined,
         }),
       });
       if (action !== "reschedule_interview") setNotice("Application updated.");
       if (action === "reschedule_interview") setNotice("Interview updated. Confirmation email queued.");
-      setAction(undefined);
-      setNote("");
-      setInterviewAt("");
+      setDraft(undefined);
       await result.refetch();
     } catch (cause) {
       setError(cause as Error);
@@ -459,23 +473,23 @@ export function ApplicationPage({ id }: { id: string }) {
           {!row.automation_paused_at && row.screening_status === "booked" && row.ai_calls_enabled
             && row.screening_consent_at && row.screening_slot_active && !row.automatic_call_scheduled &&
             <Button loading={!action && saving} onClick={() => void screeningAction("start-ai")}>Start AI screening</Button>}
-          {row.step !== "interview" && <Button variant="outline" onClick={() => setAction(row.automation_paused_at ? "resume" : "pause")}>
+          {row.step !== "interview" && <Button variant="outline" onClick={() => openAction(row.automation_paused_at ? "resume" : "pause")}>
             {row.automation_paused_at ? "Resume automation" : "Pause automation"}
           </Button>}
           {row.step === "scheduled" && !row.automation_paused_at &&
-            <Button variant="outline" onClick={() => setAction("reschedule")}>Reschedule</Button>}
-          <Button variant="outline" onClick={() => setAction("log_call")}><PhoneCall size={16} /> Log human call</Button>
-          {row.step !== "interview" && <Button variant="outline" onClick={() => setAction("interview")}>Move to human interview</Button>}
-          {row.step === "interview" && <Button variant="outline" onClick={() => setAction("reschedule_interview")}><CalendarClock size={16} /> Reschedule interview</Button>}
-          <Button variant="outline" onClick={() => setAction("reject")}>Reject application</Button>
+            <Button variant="outline" onClick={() => openAction("reschedule")}>Reschedule</Button>}
+          <Button variant="outline" onClick={() => openAction("log_call")}><PhoneCall size={16} /> Log human call</Button>
+          {row.step !== "interview" && <Button variant="outline" onClick={() => openAction("interview")}>Move to human interview</Button>}
+          {row.step === "interview" && <Button variant="outline" onClick={() => openAction("reschedule_interview")}><CalendarClock size={16} /> Reschedule interview</Button>}
+          <Button variant="outline" onClick={() => openAction("reject")}>Reject application</Button>
         </div>}
-        {action && <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        {draft && <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           {interviewAction && <label className="block text-sm font-medium">{action === "reschedule_interview" ? "New interview date and time (IST)" : "Interview date and time (IST)"}
-            <input type="datetime-local" required value={interviewAt} onChange={(event) => setInterviewAt(event.target.value)}
+            <input type="datetime-local" required value={interviewAt} onChange={(event) => setDraft({ ...draft, interviewAt: event.target.value })}
               className="mt-2 block h-10 w-full max-w-sm rounded-md border bg-background px-3 text-sm" />
           </label>}
           <label className="block text-sm font-medium">{action === "log_call" ? "Call notes" : interviewAction ? "Note to the candidate (meeting link, location or instructions)" : "Reason for this decision"}
-            <Textarea className="mt-2" required maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
+            <Textarea className="mt-2" required maxLength={1000} value={note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} />
           </label>
           {action === "interview" && <p className="text-sm text-muted-foreground">The interview invitation will be emailed to the candidate.</p>}
           {action === "reschedule_interview" && <p className="text-sm text-muted-foreground">The updated interview time will be emailed in the existing conversation.</p>}
@@ -485,7 +499,7 @@ export function ApplicationPage({ id }: { id: string }) {
             <Button type="submit" loading={saving} disabled={!note.trim() || (interviewAction && !interviewAt)}>
               {action === "reschedule_interview" ? "Reschedule & notify" : action === "interview" ? "Schedule & send invitation" : action === "reject" && ["screening_review", "interview"].includes(row.step) ? "Reject & notify" : "Save"}
             </Button>
-            <Button variant="outline" type="button" disabled={saving} onClick={() => { setAction(undefined); setError(undefined); }}>Cancel</Button>
+            <Button variant="outline" type="button" disabled={saving} onClick={closeAction}>Cancel</Button>
           </div>
         </form>}
       </section>
