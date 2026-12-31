@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, ArrowUpRight, Bot, Pause, Play, RotateCcw, UserRound, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TableCardSkeleton } from "@/components/loading-skeletons";
+import { RefreshFailed } from "@/components/refresh-failed";
 import { BackLink, useListControls, withReturn } from "@/features/bulk-intake/list-controls";
 import { useBusiness } from "@/features/dashboard/business-context";
 import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
@@ -18,7 +19,7 @@ type Evidence = { attempt_id: string; sequence_no: number; quote?: string };
 type Attempt = { id: string; status: string; outcome: string | null; audio_available: boolean };
 type Summary = {
   application_id: string; full_name: string | null; title: string; status: string;
-  grading_status: string; question_count: number; scored_count: number;
+  grading_status: "pending" | "ready" | "needs_review" | "failed"; question_count: number; scored_count: number;
   overall_score: Score; technical_score: Score; general_score: Score; attempts: Attempt[];
   questions: { position: number; prompt_text: string; category: string; score: Score;
     grade_reason: string | null; answer_status: string; evidence: Evidence[] }[];
@@ -30,7 +31,7 @@ type Transcript = { turns: Turn[]; audio_available: boolean; timing_status: stri
 type Cue = { turn: number; word: number; start: number; end: number };
 type CallTab = "transcript" | "activity" | "metrics";
 const resultPath = "/ats/screenings/";
-const scoreText = (value: Score) => value === null ? "Pending" : Number(value).toFixed(2) + "%";
+const scoreText = (value: Score, missing = "Pending") => value === null ? missing : Number(value).toFixed(2) + "%";
 const captionTime = (milliseconds: number) => new Date(milliseconds).toISOString().slice(11, 23);
 function revealTranscriptTurn(container: HTMLDivElement | null, sequence: number) {
   const turn = container?.querySelector<HTMLElement>(`[data-turn="${sequence}"]`);
@@ -70,11 +71,14 @@ export function ScreeningResult({ id }: { id: string }) {
   const [search, setSearch] = useState("");
   const result = useResource<Summary>(resultPath + id, { poll: (data) => data?.grading_status === "pending" });
   const data = result.data;
+  // The grader held some answers back instead of scoring them, so a missing score is not "pending".
+  const needsReview = data?.grading_status === "needs_review";
   const attempt = chosen ?? data?.attempts.find((item) => item.audio_available)?.id ?? data?.attempts[0]?.id;
   return <section className="space-y-5">
     <BackLink fallback="/dashboard/screening" label="Back to screening" />
     {result.isPending && <TableCardSkeleton />}
-    {result.error && <ErrorNotice error={result.error} retry={() => void result.refetch()} />}
+    {result.error && (data ? <RefreshFailed retry={() => void result.refetch()} retrying={result.isFetching} />
+      : <ErrorNotice error={result.error} retry={() => void result.refetch()} />)}
     {data && <>
       <PageIntro title={data.full_name ?? "Screening result"} description={data.title}
         actions={<Button variant="outline" render={<Link href={withReturn("/dashboard/pipeline/" + data.application_id, controls.here)} />}>Open application</Button>} />
@@ -82,9 +86,12 @@ export function ScreeningResult({ id }: { id: string }) {
         {([["Overall score", data.overall_score], ["Technical", data.technical_score], ["General", data.general_score]] as const)
           .map(([label, value]) => <div key={label} className="rounded-xl border bg-card p-4">
             <p className="text-sm text-muted-foreground">{label}</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums">{scoreText(value)}</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums">{scoreText(value, needsReview ? "Needs review" : undefined)}</p>
           </div>)}
       </div>
+      {needsReview && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        Needs review — some answers couldn&apos;t be scored automatically. Check the flagged answers against the call.
+      </p>}
       <div className="flex flex-col gap-5">
         <section className="order-2 space-y-4 rounded-xl border bg-card p-5">
           <div>
@@ -96,7 +103,7 @@ export function ScreeningResult({ id }: { id: string }) {
             <div className="flex justify-between gap-3 text-sm">
               <h3 className="font-medium">{question.position}. {question.prompt_text}</h3>
               <strong className="whitespace-nowrap">{question.score !== null ? scoreText(question.score)
-                : question.answer_status === "needs_review" ? "Needs review" : "—"}</strong>
+                : needsReview || question.answer_status === "needs_review" ? "Needs review" : "—"}</strong>
             </div>
             {question.grade_reason && <p className="text-sm text-muted-foreground">{question.grade_reason}</p>}
             {!!question.evidence.length && <div className="space-y-1.5"><h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Answer excerpts</h4>
@@ -242,9 +249,10 @@ function Playback({ id, attempt, target, targetEvent, tab, setTab, search, setSe
   }, [timestamps, query.isPending, target, targetEvent]);
 
   if (query.isPending) return <TableCardSkeleton />;
-  if (query.error) return <ErrorNotice error={query.error} retry={() => void query.refetch()} />;
+  if (query.error && !query.data) return <ErrorNotice error={query.error} retry={() => void query.refetch()} />;
   const trace = query.data?.trace?.live ?? query.data?.trace;
   return <div className="space-y-4">
+    {query.error && <RefreshFailed retry={() => void query.refetch()} retrying={query.isFetching} />}
     {hasAudio ? <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
       <audio ref={player} preload="metadata" aria-label="Screening call recording"
         onError={() => setAudioError(true)} src={"/api/recruitment" + base + path + "/audio"}
