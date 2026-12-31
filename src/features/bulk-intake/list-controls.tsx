@@ -40,19 +40,36 @@ export function useListControls() {
 export function SearchBox({ value, label, onChange }: {
   value: string; label: string; onChange: (value: string) => void;
 }) {
-  const [draft, setDraft] = useState({ from: value, text: value });
-  const text = draft.from === value ? draft.text : value;
+  const [text, setText] = useState(value);
+  const [seen, setSeen] = useState(value);
+  // Values sent but not yet echoed back through the URL, oldest first.
+  const [sent, setSent] = useState([value]);
+  if (value !== seen) {
+    setSeen(value);
+    const echo = sent.indexOf(value);
+    if (echo >= 0) setSent(sent.slice(echo));
+    else {
+      // Only a value this box did not send (browser back, a reset link) replaces what is being typed.
+      setText(value);
+      setSent([value]);
+    }
+  }
+  const latest = sent.at(-1);
   useEffect(() => {
-    if (text === value) return;
-    const timer = window.setTimeout(() => onChange(text.trim()), debounceMs);
+    const next = text.trim();
+    if (next === latest) return;
+    const timer = window.setTimeout(() => {
+      setSent((pending) => [...pending, next]);
+      onChange(next);
+    }, debounceMs);
     return () => window.clearTimeout(timer);
-  }, [text, value, onChange]);
+  }, [text, latest, onChange]);
   return (
     <label className="relative min-w-44 flex-1 sm:max-w-md">
       <span className="sr-only">{label}</span>
       <Search size={16} className="pointer-events-none absolute left-3 top-2.5 text-muted-foreground" aria-hidden="true" />
       <Input type="search" className="h-9 pl-9" placeholder={label} maxLength={120} value={text}
-        onChange={(event) => setDraft({ from: value, text: event.target.value })} />
+        onChange={(event) => setText(event.target.value)} />
     </label>
   );
 }
