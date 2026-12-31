@@ -12,6 +12,8 @@ docker compose --env-file .env.docker -f compose.yml up -d --build --wait
 
 Then run the same command from `frontdesk-fe`. Open [Frontdesk signup](http://127.0.0.1:3100/signup) and create an organization. Use the origin set in your environment if it differs.
 
+For production, copy `.env.docker.production.example` to `.env.docker` and set `APP_BASE_URL` to the public HTTPS origin. The backend's `scripts/configure_docker.py` writes the shared `FRONTDESK_PROXY_SECRET`; see the backend Production checklist.
+
 For native frontend development, copy `.env.example` to `.env.local`, set the API URL, and run `npm ci` followed by `npm run dev`.
 
 ## Folder structure

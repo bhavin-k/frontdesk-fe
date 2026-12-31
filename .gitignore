@@ -2,6 +2,7 @@
 .env*
 !.env.example
 !.env.docker.example
+!.env.docker.production.example
 .local/
 .local-notes/
 .secrets/
