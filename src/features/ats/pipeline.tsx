@@ -344,6 +344,25 @@ export function ApplicationPage({ id }: { id: string }) {
     }
   }
 
+  async function resendInvite() {
+    if (!base || saving) return;
+    setSaving(true);
+    setError(undefined);
+    try {
+      await api(base + "/ats/applications/" + id + "/actions", {
+        method: "POST", body: JSON.stringify({
+          action: "resend_invite", note: "Resent the screening invite.", request_id: crypto.randomUUID(),
+        }),
+      });
+      setNotice("Screening invitation queued with a new booking link.");
+      await result.refetch();
+    } catch (cause) {
+      setError(cause as Error);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function testLink(screening: string) {
     if (!base) return;
     try {
@@ -429,6 +448,8 @@ export function ApplicationPage({ id }: { id: string }) {
             <Button loading={!action && saving} onClick={() => void screeningAction("invite")}>
               {row.attention === "Invite expired" ? "Send new link" : "Send screening invite"}
             </Button>}
+          {(row.attention === "Check email delivery" || row.attention === "Email failed") &&
+            <Button loading={!action && saving} onClick={() => void resendInvite()}>Resend invite</Button>}
           {!row.automation_paused_at && replaceTest &&
             <Button loading={!action && saving} onClick={() => void screeningAction("invite", true)}>
               Send live screening invite

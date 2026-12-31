@@ -16,30 +16,39 @@ const field = "mt-1.5 w-full border-border bg-background";
 const area = field + " rounded-md border px-3 py-2 text-sm";
 const section = "space-y-4 rounded-xl border bg-card p-5";
 
+const identityChoices = [
+  { value: "keep_existing", label: "Keep the existing email", hint: (existing: string, sender: string) => `Attach this CV to the candidate at ${existing}. ${sender} is saved as another address.` },
+  { value: "switch_to_sender", label: "Switch to the sender's email", hint: (existing: string, sender: string) => `Use ${sender} as the primary contact instead of ${existing}. It must be verified again.` },
+  { value: "new_candidate", label: "Create a new candidate", hint: (_existing: string, sender: string) => `Treat this CV as a different person contacted at ${sender}.` },
+] as const;
+
 export function IdentityForm({ file }: {
-  file: Pick<FileDetails, "facts" | "batch_id"> & { id: string | null; revision_id: string | null };
+  file: Pick<FileDetails, "facts" | "batch_id" | "sender_email" | "matched_email" | "email_source"> & { id: string | null };
 }) {
   const { base } = useBusiness();
   const router = useRouter();
   const refresh = useRefreshPhase2();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error>();
+  const senderEmail = file.sender_email ?? file.email_source?.sender;
+  const sender = senderEmail ?? "the sender's address";
+  const existing = file.matched_email ?? "the existing candidate";
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!base || !file.id || busy) return;
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name")).trim();
-    const email = String(form.get("email")).trim();
-    if (!name || !email) return;
+    const decision = String(form.get("decision") ?? "");
+    if (!name || !decision) return;
     setBusy(true);
     setError(undefined);
     try {
       const result = await api<{ revision_id: string }>(base + "/phase2/files/" + file.id + "/identity", {
-        method: "PATCH", body: JSON.stringify({ name, email }),
+        method: "PATCH", body: JSON.stringify({ name, decision }),
       });
       refresh();
-      toast.success(file.revision_id ? "Contact details saved" : "Matching queued");
+      toast.success("Matching queued");
       router.replace(withReturn(workspacePath + "/cvs/" + result.revision_id,
         file.batch_id ? workspacePath + "/" + file.batch_id : workspacePath + "/cvs"));
     } catch (cause) {
@@ -50,18 +59,24 @@ export function IdentityForm({ file }: {
   }
 
   return <form className={section} onSubmit={(event) => void submit(event)}>
-    <h2 className="font-semibold">{file.revision_id ? "Contact details needed" : "Confirm candidate identity"}</h2>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <label htmlFor="phase2-candidate-name" className="text-sm font-medium">Full name
-        <Input id="phase2-candidate-name" className={field} name="name" required maxLength={200} defaultValue={file.facts?.name ?? ""} />
-      </label>
-      <label htmlFor="phase2-candidate-email" className="text-sm font-medium">Email
-        <Input id="phase2-candidate-email" className={field} name="email" type="email" required maxLength={320} defaultValue={file.facts?.email ?? ""} />
-      </label>
-    </div>
+    <h2 className="font-semibold">Confirm candidate identity</h2>
+    <dl className="grid gap-4 text-sm sm:grid-cols-2">
+      <div><dt className="text-xs font-medium text-muted-foreground">Existing candidate email</dt><dd className="mt-1 break-all">{file.matched_email ?? "Not matched"}</dd></div>
+      <div><dt className="text-xs font-medium text-muted-foreground">Sender email</dt><dd className="mt-1 break-all">{senderEmail ?? "Unknown"}</dd></div>
+    </dl>
+    <label htmlFor="phase2-candidate-name" className="block text-sm font-medium">Full name
+      <Input id="phase2-candidate-name" className={field} name="name" required maxLength={200} defaultValue={file.facts?.name ?? ""} />
+    </label>
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">Which email should Frontdesk use?</legend>
+      {identityChoices.map((choice) => <label key={choice.value} className="flex gap-3 rounded-lg border p-3 text-sm has-checked:border-primary">
+        <input type="radio" name="decision" value={choice.value} required className="mt-1" />
+        <span className="font-medium">{choice.label}<span className="block font-normal text-muted-foreground">{choice.hint(existing, sender)}</span></span>
+      </label>)}
+    </fieldset>
     {error && <ErrorNotice error={error} />}
     <Button type="submit" className="min-w-56" loading={busy} loadingLabel="Confirming candidate identity">
-      {file.revision_id ? "Save contact details" : "Confirm and start matching"}
+      Confirm and start matching
     </Button>
   </form>;
 }

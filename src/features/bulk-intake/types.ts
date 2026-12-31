@@ -68,6 +68,8 @@ export type FileDetails = BatchFile & {
   candidate_notes?: string | null;
   candidate_note_answers?: Record<string, string> | null;
   secondary_email?: string | null;
+  sender_email?: string | null;
+  matched_email?: string | null;
 };
 
 export type Citation = { page: number; quote: string };
