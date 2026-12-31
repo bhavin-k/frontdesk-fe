@@ -290,7 +290,7 @@ type ApplicationAction = "interview" | "reschedule_interview" | "reject" | "log_
 export function ApplicationPage({ id }: { id: string }) {
   const { t } = useTranslation("dashboard");
   const controls = useListControls();
-  const { base } = useBusiness();
+  const { base, business } = useBusiness();
   const result = useResource<Application>("/ats/applications/" + id, { poll: true });
   // Each opened action gets its own note and request id: a note never carries into another action's
   // message, and a retry reuses the id so the backend does not send the email twice.
@@ -468,7 +468,7 @@ export function ApplicationPage({ id }: { id: string }) {
             <Button loading={!action && saving} onClick={() => void screeningAction("invite", true)}>
               Send live screening invite
             </Button>}
-          {row.step === "waiting" && row.screening_id && row.mail_test_mode && !fieldsPending.length &&
+          {row.step === "waiting" && row.screening_id && row.mail_test_mode && !fieldsPending.length && business?.role !== "viewer" &&
             <Button variant="outline" onClick={() => void testLink(row.screening_id!)}>Open test booking link</Button>}
           {!row.automation_paused_at && row.screening_status === "booked" && row.ai_calls_enabled
             && row.screening_consent_at && row.screening_slot_active && !row.automatic_call_scheduled &&
