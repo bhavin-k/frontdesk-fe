@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { forwardRecruitmentRequest } from "@/lib/recruitment/proxy";
 
 const tenant = "41e504d3-fc78-4d41-9b73-795c08cc6ec0";
@@ -131,5 +131,46 @@ describe("Phase 2 server bridge", () => {
     expect((await forwardRecruitmentRequest(new Request(historyUrl), history, options)).status).toBe(200);
     expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("run=" + batch);
     expect(fetcher).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("recruitment bridge timeouts", () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  const audioPath = ["tenants", tenant, "ats", "screenings", batch, "attempts", file, "audio"];
+  const audioRequest = () => new Request(origin + "/api/recruitment/" + audioPath.join("/"));
+
+  it("keeps streaming a recording after the response headers arrive", async () => {
+    vi.useFakeTimers();
+    // AbortSignal.timeout runs on real timers; route it through the fake clock so a whole-body timeout would show here.
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), ms);
+      return controller.signal;
+    });
+    let signal: AbortSignal | undefined;
+    let push: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+      signal = init?.signal ?? undefined;
+      return new Response(new ReadableStream<Uint8Array>({ start: (controller) => { push = controller; } }),
+        { headers: { "content-type": "audio/wav" } });
+    });
+    const response = await forwardRecruitmentRequest(audioRequest(), audioPath, { token: "fixture-session", baseURL, origin, fetcher });
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(signal?.aborted).toBe(false);
+    push?.enqueue(new Uint8Array([1, 2, 3]));
+    push?.close();
+    expect((await reader.read()).value).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it("still times out a backend that never sends headers", async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn<typeof fetch>((_url, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    }));
+    const pending = forwardRecruitmentRequest(audioRequest(), audioPath, { token: "fixture-session", baseURL, origin, fetcher });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect((await pending).status).toBe(503);
   });
 });

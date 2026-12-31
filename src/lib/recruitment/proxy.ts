@@ -182,6 +182,8 @@ export async function forwardRecruitmentRequest(
   }
   const key = request.headers.get("idempotency-key");
   if (key) headers.set("idempotency-key", key);
+  const deadline = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const body =
       request.method === "GET"
@@ -194,15 +196,18 @@ export async function forwardRecruitmentRequest(
                 ? 512 * 1024
                 : 65536,
           );
+    // The deadline covers the request and buffered JSON bodies; it is cleared on return, so streamed audio can play past it.
+    timer = setTimeout(
+      () => deadline.abort(new DOMException("The backend timed out.", "TimeoutError")),
+      path.endsWith("/ats/question-sets/import") || path.endsWith("/ats/insights/briefing") ? 180000 : upload ? 60000 : 15000,
+    );
     const upstream = await (options.fetcher ?? fetch)(target, {
       method: request.method,
       headers,
       body,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(
-        path.endsWith("/ats/question-sets/import") || path.endsWith("/ats/insights/briefing") ? 180000 : upload ? 60000 : 15000,
-      ),
+      signal: deadline.signal,
     });
     if (upstream.status === 204)
       return new Response(null, {
@@ -242,5 +247,7 @@ export async function forwardRecruitmentRequest(
       "The backend could not be reached. Retry when it is running.",
       503,
     );
+  } finally {
+    clearTimeout(timer);
   }
 }
