@@ -128,7 +128,7 @@ export function BusinessSettingsPage() {
             <dt className="text-muted-foreground">{t("settings.timezone")}</dt>
             <dd>India Standard Time · Asia/Kolkata</dd>
             <dt className="text-muted-foreground">{t("settings.role")}</dt>
-            <dd>{t("workspace.role")}</dd>
+            <dd>{business ? t("workspace:roles." + business.role) : "—"}</dd>
             <dt className="text-muted-foreground">{t("settings.yourId")}</dt>
             <dd className="break-all font-mono text-xs">{userId}</dd>
           </dl>

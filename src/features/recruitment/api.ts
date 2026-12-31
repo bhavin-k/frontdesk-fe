@@ -1,3 +1,5 @@
+import { formatDateTime, readStoredTimeFormatPreference } from "@/lib/locale";
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -110,9 +112,6 @@ export async function apiWithStatus<T>(
 export const tenantPath = (id: string) => `/tenants/${encodeURIComponent(id)}`;
 export const recruitmentQueryKey = (userId: string, base: string | null, path: string) =>
   ["recruitment", userId, base, path] as const;
+// shortcut: reads the stored 12h/24h choice on each call, so open views update on their next render; move to a hook if they must update at once.
 export const displayTime = (value: string) =>
-  new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  formatDateTime(value, readStoredTimeFormatPreference() ?? "ampm");
