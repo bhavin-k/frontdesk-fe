@@ -1,7 +1,7 @@
 {
   "title": "Company email",
-  "description": "Prepare recruitment messages, review the final recipient and content, then queue them through company SMTP.",
-  "scope": "Plain-text messages are queued individually. This screen does not start bulk campaigns. Sent means accepted by the SMTP server; it does not confirm inbox delivery.",
+  "description": "Prepare recruitment messages, review the final recipient and content, then queue them through the connected company mailbox.",
+  "scope": "Plain-text messages are queued individually. This screen does not start bulk campaigns. Sent means the mail provider accepted the message; it does not confirm inbox delivery.",
   "compose": "Compose a candidate email",
   "application": "Candidate application",
   "chooseApplication": "Choose an application",
@@ -16,7 +16,6 @@
   "preview": "Preview email",
   "previewFailed": "The email preview could not be loaded.",
   "to": "To",
-  "smtpMissing": "SMTP is not configured. You can prepare templates and previews; sending becomes available after the server configuration is complete.",
   "confirm": "I have checked this recipient and message and confirm that this recruitment email is appropriate to send.",
   "send": "Queue this email",
   "queued": "Email queued",
@@ -36,7 +35,6 @@
   "blocked": "Block company recruitment email for this candidate",
   "reason": "Request or consent reference",
   "savePreference": "Save email preference",
-  "historyHint": "SMTP acceptance confirms handoff to the mail server, not inbox delivery. An uncertain result requires review.",
   "historyEmpty": "No company emails have been queued yet.",
   "previousHistory": "Previous emails",
   "nextHistory": "Next emails"

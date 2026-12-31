@@ -23,7 +23,7 @@
   "notConfigured": "Setup required",
   "testMode": "Test mode",
   "ai": "Text AI",
-  "email": "Company SMTP email",
+  "email": "Company email",
   "usage": "This month's recorded AI usage",
   "usageNote": "IST calendar month; retained job/question drafts and completed eight-section rankings. Current operator rates estimate INR costs and reprice this view when changed. CV extraction, checklist matching, screening, failed attempts, taxes and provider billing adjustments are not included. Budget indicators are advisory and do not stop requests.",
   "knownCost": "Estimated subtotal with configured rates",
