@@ -12,6 +12,7 @@ import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
 import { cn } from "@/lib/utils";
 import { api } from "@/features/recruitment/api";
 import { AudioTimeline, CallActivity, CallMetrics, audioTime, type CallEvent, type CallTrace } from "./screening-timeline";
+import { WithdrawConsent } from "./withdraw-consent";
 import { Input } from "@/components/ui/input";
 
 type Score = number | string | null;
@@ -20,7 +21,7 @@ type Attempt = { id: string; status: string; outcome: string | null; audio_avail
 type Summary = {
   application_id: string; full_name: string | null; title: string; status: string;
   grading_status: "pending" | "ready" | "needs_review" | "failed"; question_count: number; scored_count: number;
-  overall_score: Score; technical_score: Score; general_score: Score; attempts: Attempt[];
+  overall_score: Score; technical_score: Score; general_score: Score; attempts: Attempt[]; consent_withdrawn: boolean;
   questions: { position: number; prompt_text: string; category: string; score: Score;
     grade_reason: string | null; answer_status: string; evidence: Evidence[] }[];
 };
@@ -81,7 +82,13 @@ export function ScreeningResult({ id }: { id: string }) {
       : <ErrorNotice error={result.error} retry={() => void result.refetch()} />)}
     {data && <>
       <PageIntro title={data.full_name ?? "Screening result"} description={data.title}
-        actions={<Button variant="outline" render={<Link href={withReturn("/dashboard/pipeline/" + data.application_id, controls.here)} />}>Open application</Button>} />
+        actions={<>
+          {!data.consent_withdrawn && <WithdrawConsent screening={id} onWithdrawn={result.refetch} />}
+          <Button variant="outline" render={<Link href={withReturn("/dashboard/pipeline/" + data.application_id, controls.here)} />}>Open application</Button>
+        </>} />
+      {data.consent_withdrawn && <p role="status" className="rounded-lg border bg-muted/30 p-3 text-sm">
+        The candidate withdrew call consent. The recording, transcript and quoted answers were deleted.
+      </p>}
       <div className="grid gap-3 sm:grid-cols-3">
         {([["Overall score", data.overall_score], ["Technical", data.technical_score], ["General", data.general_score]] as const)
           .map(([label, value]) => <div key={label} className="rounded-xl border bg-card p-4">

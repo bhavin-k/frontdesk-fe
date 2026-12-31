@@ -38,6 +38,7 @@ test-results/
 !/tests/unit/search-box.test.tsx
 !/tests/unit/application-actions.test.tsx
 !/tests/unit/screening-needs-review.test.tsx
+!/tests/unit/consent-withdrawal.test.tsx
 
 # Temporary files, database exports and editor backups
 *.tmp

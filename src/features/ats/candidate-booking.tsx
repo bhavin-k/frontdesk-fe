@@ -9,10 +9,22 @@ type Booking = {
   title: string; starts_at: string | null; slots: string[];
   confirm_phone?: boolean; held_slot?: string | null; consent_notice: string; can_reschedule: boolean;
 };
+type CallConsent = "given" | "withdrawn";
 const format = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", weekday: "short", month: "short", day: "numeric",
   hour: "numeric", minute: "numeric", timeZoneName: "short",
 });
+
+/** After the call the link no longer books, but it still lets the candidate withdraw consent. */
+async function callConsent(url: string, signal: AbortSignal): Promise<CallConsent | undefined> {
+  try {
+    const res = await fetch(url + "/consent", { signal, cache: "no-store" });
+    const payload = res.ok ? await res.json() : undefined;
+    return payload?.consent === "given" || payload?.consent === "withdrawn" ? payload.consent : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export function CandidateBooking({ token }: { token: string }) {
   const url = "/api/screening-booking/" + token;
@@ -25,6 +37,8 @@ export function CandidateBooking({ token }: { token: string }) {
   const [cancelled, setCancelled] = useState(false);
   const [review, setReview] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [afterCall, setAfterCall] = useState<CallConsent>();
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const [error, setError] = useState("");
 
   /** Loads the booking and returns a problem message instead of throwing. */
@@ -45,11 +59,15 @@ export function CandidateBooking({ token }: { token: string }) {
 
   useEffect(() => {
     const signal = new AbortController();
-    void load(signal.signal).then((problem) => {
-      if (problem && !signal.signal.aborted) setError(problem);
+    void load(signal.signal).then(async (problem) => {
+      if (!problem) return;
+      const consent = await callConsent(url, signal.signal);
+      if (signal.signal.aborted) return;
+      if (consent) setAfterCall(consent);
+      else setError(problem);
     });
     return () => signal.abort();
-  }, [load]);
+  }, [load, url]);
 
   async function submit(withdraw: boolean) {
     setBusy(true);
@@ -74,6 +92,24 @@ export function CandidateBooking({ token }: { token: string }) {
     }
   }
 
+  // A failure, such as a call still in progress, closes the dialog and shows the reason on the page.
+  async function withdrawConsent() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(url + "/withdraw-consent", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error?.message ?? "Your consent could not be withdrawn.");
+      setAfterCall("withdrawn");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Your consent could not be withdrawn.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const booked = saved || (!data?.confirm_phone && data?.starts_at);
   return <main className="mx-auto min-h-svh max-w-xl px-5 py-12">
     <section className="space-y-5 rounded-2xl border bg-card p-6">
@@ -81,8 +117,17 @@ export function CandidateBooking({ token }: { token: string }) {
         <h1 className="text-2xl font-semibold">Screening booking</h1>
         {data && <p className="mt-1 text-muted-foreground">{data.title}</p>}
       </div>
-      {!data && !error && <p role="status">Checking available times…</p>}
+      {!data && !error && !afterCall && <p role="status">Checking available times…</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {afterCall === "withdrawn" && <p role="status">You withdrew your consent. Your call recording and transcript have been deleted.</p>}
+      {afterCall === "given" && <div className="space-y-3">
+        <p>This link can no longer book a call, but you can still withdraw your consent to the screening call.</p>
+        <Button variant="outline" disabled={busy} onClick={() => setConfirmWithdraw(true)}>Withdraw consent and delete my call data</Button>
+        <ConfirmActionDialog open={confirmWithdraw} onOpenChange={setConfirmWithdraw} pending={busy}
+          title="Withdraw your consent?" description="We delete your call recording, transcript and the answers quoted from it. This cannot be undone."
+          cancelLabel="Keep my call data" confirmLabel="Withdraw and delete" confirmVariant="destructive"
+          onConfirm={withdrawConsent} />
+      </div>}
       {cancelled ? <p role="status">Your screening has been cancelled.</p> :
         data && <>
           {review && <div role="status" className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">

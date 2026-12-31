@@ -2,6 +2,7 @@ import { apiOrigin, readBody } from "@/lib/recruitment/http";
 
 const tokenPattern = /^[a-f0-9]{32}\.\d{1,12}\.[a-f0-9]{64}$/;
 const noStore = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+const actions = new Set(["withdraw", "withdraw-consent", "consent"]);
 
 function error(message: string, status: number) {
   return Response.json({ error: { message } }, { status, headers: noStore });
@@ -10,7 +11,7 @@ function error(message: string, status: number) {
 async function handle(request: Request, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const [token, action] = path;
-  if (!tokenPattern.test(token) || path.length > 2 || (action && action !== "withdraw")) {
+  if (!tokenPattern.test(token) || path.length > 2 || (action && !actions.has(action))) {
     return error("This booking link is invalid.", 404);
   }
   if (request.method === "POST" && request.headers.get("origin") !==

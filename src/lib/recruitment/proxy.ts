@@ -54,6 +54,7 @@ const rules = [
   ["POST", `${tenant}/ats/mailbox/disconnect`],
   ["GET", `${tenant}/ats/screenings`],
   ["GET", `${tenant}/ats/screenings/${uuid}`],
+  ["POST", `${tenant}/ats/screenings/${uuid}/withdraw-consent`],
   ["GET", `${tenant}/ats/screenings/${uuid}/test-link`],
   ["GET", `${tenant}/ats/screenings/${uuid}/attempts/${uuid}`],
   ["GET", `${tenant}/ats/screenings/${uuid}/attempts/${uuid}/audio`],
