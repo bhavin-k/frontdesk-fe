@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useRef, useState, type PointerEvent } from "react";
 import { PhoneCall } from "lucide-react";
-import { Sankey, type SankeyLinkProps, type SankeyNodeProps } from "recharts";
-import { ChartContainer } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { SelectFilter, useListControls } from "@/features/bulk-intake/list-controls";
@@ -39,12 +37,12 @@ type CallInsights = {
 };
 type Flow = { key: string; name: string; path: string; stage?: Stage; value: number; href?: string };
 
-const rowHeight = 38;
-const minimumHeight = 260;
+// Chart heights in pixels. Small results keep room for their label while their flow stays true to size.
+const totalHeight = 280;
+const smallestResult = 46;
+const resultGap = 8;
 const thinnestFlow = 2;
-const labelGap = 10;
-const labelWidth = 250;
-const chartMargin = { top: 12, right: labelWidth, bottom: 12, left: 4 };
+const cardOverhang = 8;
 // Keeps the hover box clear of the pointer and inside the chart.
 const tipOffset = 14;
 const tipWidth = 270;
@@ -70,20 +68,26 @@ function flowsOf(data: CallInsights, linkTo: (result: CallResult) => string): Fl
   const ends = (Object.keys(callResults) as CallResult[]).map(result => {
     const [name, stage] = callResults[result];
     return { key: result, name, stage, path: `${stages[stage]} → ${name}`, value: data.results[result] ?? 0, href: linkTo(result) };
-  });
+  }).sort((a, b) => Number(a.stage === "unanswered") - Number(b.stage === "unanswered") || b.value - a.value);
   return [...middle, ...ends].filter(flow => flow.value > 0);
 }
 
-function FlowChart({ flows, total, unit }: { flows: Flow[]; total: number; unit: (count: number) => string }) {
+function FlowChart({ flows, total, start, unit }: { flows: Flow[]; total: number; start: string; unit: (count: number) => string }) {
   const frame = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<{ key: string; x: number; y: number } | null>(null);
   const shown = flows.find(flow => flow.key === active?.key);
-  const ends = flows.filter(flow => flow.stage);
-  const place = (key?: string) => flows.findIndex(flow => flow.key === key);
-  const links = ends.map(flow => ({ source: place(flow.stage), target: place(flow.key), value: flow.value }));
-  const height = Math.max(minimumHeight, ends.length * rowHeight);
-  // A result is lit together with the step it came from, and a step with all its results.
-  const lit = (flow: Flow) => !shown || [flow.key, flow.stage].includes(shown.key) || shown.stage === flow.key;
+  const lit = (flow: Flow) => !shown || flow.key === shown.key || flow.stage === shown.key;
+  const sizes = flows.filter(flow => flow.stage).map(flow => {
+    const size = Math.max(thinnestFlow, flow.value / total * totalHeight);
+    return { flow, size, room: Math.max(smallestResult, size) };
+  });
+  const sum = (values: number[]) => values.reduce((all, value) => all + value, 0);
+  const height = sum(sizes.map(({ room }) => room + resultGap)) - resultGap;
+  const top = (height - totalHeight) / 2;
+  const ends = sizes.map((end, index) => {
+    const before = sizes.slice(0, index);
+    return { ...end, from: top + sum(before.map(({ size }) => size)), y: sum(before.map(({ room }) => room + resultGap)) };
+  });
 
   function follow(key: string, event: PointerEvent) {
     const box = frame.current?.getBoundingClientRect();
@@ -91,39 +95,32 @@ function FlowChart({ flows, total, unit }: { flows: Flow[]; total: number; unit:
   }
   const pointer = (key: string) => ({ onPointerMove: (event: PointerEvent) => follow(key, event), onPointerLeave: () => setActive(null) });
 
-  function renderLink({ sourceX, sourceY, sourceControlX, targetX, targetY, targetControlX, linkWidth, index }: SankeyLinkProps) {
-    const flow = ends[index];
-    const ribbon = <path d={`M${sourceX},${sourceY}C${sourceControlX},${sourceY} ${targetControlX},${targetY} ${targetX},${targetY}`}
-      fill="none" stroke="currentColor" strokeWidth={Math.max(thinnestFlow, linkWidth)} data-flow={flow.key} data-lit={lit(flow)}
-      className={cn("transition-[stroke-opacity] motion-reduce:transition-none", tone(flow.key),
-        !shown ? "[stroke-opacity:0.16]" : lit(flow) ? "[stroke-opacity:0.38]" : "[stroke-opacity:0.05]")} {...pointer(flow.key)} />;
-    // The label beside the flow is the link for keyboards and screen readers.
-    return <Link key={flow.key} href={flow.href ?? ""} tabIndex={-1} aria-hidden="true">{ribbon}</Link>;
-  }
-
-  function renderNode({ x, y, width, height: size, index }: SankeyNodeProps) {
-    const flow = flows[index];
-    const middle = y + size / 2;
-    const hitHeight = Math.max(size, rowHeight * 0.6);
-    const content = <>
-      {flow.href && <rect x={x} y={middle - hitHeight / 2} width={labelWidth} height={hitHeight} fill="transparent" />}
-      <rect x={x} y={y} width={width} height={Math.max(thinnestFlow, size)} rx={2} fill="currentColor" className={tone(flow.key)} />
-      <text x={x + width + labelGap} y={middle} dominantBaseline="central" className="fill-foreground text-[13px] font-medium">
-        {flow.name}<tspan dx={8} className={cn("font-normal tabular-nums", flow.href && "fill-muted-foreground")}>{flow.value} · {share(flow.value, total)}</tspan>
-      </text>
-    </>;
-    const style = cn("outline-none transition-opacity motion-reduce:transition-none", !lit(flow) && "opacity-30");
-    if (!flow.href) return <g key={flow.key} className={style} {...pointer(flow.key)}>{content}</g>;
-    return <Link key={flow.key} href={flow.href} aria-label={`${flow.path}: ${unit(flow.value)}, ${share(flow.value, total)}. Show candidates`}
-      className={cn(style, "focus-visible:underline")} {...pointer(flow.key)}
-      onFocus={() => setActive({ key: flow.key, x: Math.max(0, x - tipWidth - tipOffset), y: middle })} onBlur={() => setActive(null)}>{content}</Link>;
-  }
-
-  return <div ref={frame} className="relative">
-    <ChartContainer config={{}} className="aspect-auto w-full" style={{ height }} initialDimension={{ width: 900, height }}>
-      <Sankey data={{ nodes: flows.map(({ name }) => ({ name })), links }} sort={false} nodeWidth={8} nodePadding={18} linkCurvature={0.5}
-        margin={chartMargin} node={renderNode} link={renderLink} accessibilityLayer={false} />
-    </ChartContainer>
+  return <div ref={frame} className="relative" style={{ height }}>
+    <div className="absolute left-0 w-[36%] border-l-10 border-foreground/50 bg-foreground/15" style={{ top, height: totalHeight }}>
+      <p className="absolute top-1/2 left-3 -translate-y-1/2 text-sm font-semibold">{start}<span className="block font-normal text-foreground/80 tabular-nums">{unit(total)}</span></p>
+    </div>
+    {/* Only the flows stretch with the page; labels are ordinary text on top of them. */}
+    <svg aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="absolute right-2.5 h-full w-[calc(42%-0.625rem)]">
+      {ends.map(({ flow, size, room, from, y }) => {
+        const to = y + (room - size) / 2;
+        return <Link key={flow.key} href={flow.href ?? ""} tabIndex={-1}>
+          <path d={`M0,${from}C50,${from} 50,${to} 100,${to}V${to + size}C50,${to + size} 50,${from + size} 0,${from + size}Z`} fill="currentColor"
+            data-flow={flow.key} data-lit={lit(flow)} {...pointer(flow.key)}
+            className={cn("transition-[fill-opacity] motion-reduce:transition-none", tone(flow.key), !shown ? "[fill-opacity:0.16]" : lit(flow) ? "[fill-opacity:0.32]" : "[fill-opacity:0.05]")} />
+        </Link>;
+      })}
+    </svg>
+    <div className="absolute left-[36%] flex w-[22%] flex-col gap-4 rounded-xl border border-foreground/40 bg-card p-4" style={{ top: top - cardOverhang, height: totalHeight + 2 * cardOverhang }}>
+      {flows.filter(flow => !flow.stage).map(flow => <p key={flow.key} className="text-sm font-semibold" {...pointer(flow.key)}>{flow.name}
+        <span className="block font-normal text-muted-foreground tabular-nums">{unit(flow.value)} · {share(flow.value, total)}</span></p>)}
+    </div>
+    {ends.map(({ flow, room, y }) => <Link key={flow.key} href={flow.href ?? ""} style={{ top: y, height: room }} {...pointer(flow.key)}
+      aria-label={`${flow.path}: ${unit(flow.value)}, ${share(flow.value, total)}. Show candidates`}
+      onFocus={() => setActive({ key: flow.key, x: 0, y })} onBlur={() => setActive(null)}
+      className={cn("absolute right-0 flex items-center gap-3 text-right text-sm font-semibold outline-none transition-opacity focus-visible:underline motion-reduce:transition-none", !lit(flow) && "opacity-35")}>
+      <span>{flow.name}<span className="block font-normal text-foreground/80 tabular-nums">{unit(flow.value)} · {share(flow.value, total)}</span></span>
+      <span className={cn("h-full w-2.5", flow.key in tones ? "bg-current" : "bg-foreground/50", tone(flow.key))} />
+    </Link>)}
     {shown && active && <div role="tooltip" style={{ left: active.x, top: active.y, maxWidth: tipWidth }}
       className="pointer-events-none absolute z-10 rounded-lg border bg-popover px-3 py-2 text-popover-foreground shadow-md">
       <p className="text-sm font-semibold tabular-nums">{unit(shown.value)} · {share(shown.value, total)}</p>
@@ -153,7 +150,7 @@ export function CallResults() {
   if (everyCall) query.set("every_call", "true");
   const resource = useResource<CallInsights>("/ats/insights/calls?" + query, { poll: 15000, keepPrevious: true });
   const data = resource.data;
-  const unit = (count: number) => `${count} ${everyCall ? "call" : "candidate"}${count === 1 ? "" : "s"}`;
+  const unit = (count: number) => `${count.toLocaleString("en-IN")} ${everyCall ? "call" : "candidate"}${count === 1 ? "" : "s"}`;
   const flows = data ? flowsOf(data, result => `/dashboard/screening?${new URLSearchParams([["result", result], ...query])}`) : [];
   const completed = data?.results.completed ?? 0;
   const numbers = data ? [
@@ -183,8 +180,7 @@ export function CallResults() {
         <dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd><dd className="mt-1 text-xs text-muted-foreground">{hint}</dd>
       </div>)}</dl>
       {flows.length ? <>
-        {/* Keeps its width while hidden, which the chart needs to measure itself. */}
-        <div className="invisible h-0 overflow-hidden @2xl:visible @2xl:h-auto @2xl:overflow-visible"><FlowChart flows={flows} total={data.total} unit={unit} /></div>
+        <div className="hidden @2xl:block"><FlowChart flows={flows} total={data.total} start={everyCall ? "Calls" : "Candidates called"} unit={unit} /></div>
         <div className="@2xl:hidden"><FlowList flows={flows} total={data.total} /></div>
       </> : <EmptyState icon={<PhoneCall />} title="No finished calls in this period" description="Results appear here after screening calls end. Try a longer period or another job." />}
     </div>}

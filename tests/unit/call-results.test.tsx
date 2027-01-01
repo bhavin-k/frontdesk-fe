@@ -48,7 +48,7 @@ it("lights the chosen flow and describes it on hover and keyboard focus", () => 
   fireEvent.pointerLeave(completed);
   fireEvent.pointerOut(completed);
   expect(screen.queryByRole("tooltip")).toBeNull();
-  fireEvent.pointerMove(screen.getByText("Answered", { selector: "text" }));
+  fireEvent.pointerMove(screen.getByText("Answered", { selector: "p" }));
   expect([lit("completed"), lit("declined"), lit("failed")]).toEqual(["true", "true", "false"]);
   fireEvent.focus(result(/→ Call failed/));
   expect(screen.getByRole("tooltip").textContent).toContain("1 candidate · 10%");
