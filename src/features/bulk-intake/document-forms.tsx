@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useBusiness } from "@/features/dashboard/business-context";
 import { ErrorNotice } from "@/features/dashboard/ui";
 import { api } from "@/features/recruitment/api";
+import { experienceMonths, experienceYears } from "@/lib/locale";
 import { withReturn } from "./list-controls";
 import { useRefreshPhase2, workspacePath } from "./workspace";
 import type { FileDetails, JobDetails } from "./types";
@@ -104,7 +105,7 @@ export function JDForm({ job, indexing, reload }: {
     const values = {
       ...latest.facts, title: String(form.get("title")).trim(), summary: String(form.get("summary")).trim(),
       required: lines(form, "required"), preferred: lines(form, "preferred"),
-      minimum_months: months(form, "minimum_months"), relevant_months: months(form, "relevant_months"),
+      minimum_months: experienceMonths(form.get("minimum_years")), relevant_months: experienceMonths(form.get("relevant_years")),
     };
     const additional = String(form.get("additional_details") ?? "").trim();
     if (!values.title) return;
@@ -154,11 +155,11 @@ export function JDForm({ job, indexing, reload }: {
       <label className="text-sm font-medium">Preferred qualifications
         <textarea className={area} name="preferred" rows={4} defaultValue={facts.preferred.join("\n")} />
       </label>
-      <label htmlFor="phase2-job-minimum" className="text-sm font-medium">Minimum experience (months)
-        <Input id="phase2-job-minimum" className={field} name="minimum_months" type="number" min={0} max={960} defaultValue={facts.minimum_months ?? ""} />
+      <label htmlFor="phase2-job-minimum" className="text-sm font-medium">Minimum experience (years)
+        <Input id="phase2-job-minimum" className={field} name="minimum_years" type="number" min={0} max={80} step="any" defaultValue={experienceYears(facts.minimum_months)} />
       </label>
-      <label htmlFor="phase2-job-relevant" className="text-sm font-medium">Relevant experience (months)
-        <Input id="phase2-job-relevant" className={field} name="relevant_months" type="number" min={0} max={960} defaultValue={facts.relevant_months ?? ""} />
+      <label htmlFor="phase2-job-relevant" className="text-sm font-medium">Relevant experience (years)
+        <Input id="phase2-job-relevant" className={field} name="relevant_years" type="number" min={0} max={80} step="any" defaultValue={experienceYears(facts.relevant_months)} />
       </label>
     </div>
     <details className="rounded-lg border p-3" open={Boolean(job.additional_details)}>
@@ -180,9 +181,4 @@ export function JDForm({ job, indexing, reload }: {
 
 function lines(form: FormData, field: string) {
   return String(form.get(field) ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
-}
-
-function months(form: FormData, field: string) {
-  const value = form.get(field);
-  return value === "" ? null : Number(value);
 }

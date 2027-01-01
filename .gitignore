@@ -44,6 +44,7 @@ test-results/
 !/tests/unit/mailbox-reconnect-banner.test.tsx
 !/tests/unit/voice-settings.test.tsx
 !/tests/unit/call-results.test.tsx
+!/tests/unit/experience-format.test.ts
 
 # Temporary files, database exports and editor backups
 *.tmp

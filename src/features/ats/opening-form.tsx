@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useBusiness } from "@/features/dashboard/business-context";
 import { ErrorNotice, PageIntro } from "@/features/dashboard/ui";
 import { api } from "@/features/recruitment/api";
+import { experienceMonths } from "@/lib/locale";
 
 export function OpeningForm() {
   const { base } = useBusiness();
@@ -36,10 +37,9 @@ export function OpeningForm() {
       setBusy(true);
       setError(undefined);
       try {
-        const months = form.get("minimum");
         await api(base + "/phase2/jds", { method: "POST", body: JSON.stringify({
           id: opening, title: form.get("title"), description: form.get("description"),
-          requirements: form.get("requirements"), minimum_months: months ? Number(months) : null,
+          requirements: form.get("requirements"), minimum_months: experienceMonths(form.get("minimum")),
           has_attachment: Boolean(attachment),
         }) });
         if (attachment) {
@@ -64,7 +64,7 @@ export function OpeningForm() {
         <label htmlFor="opening-title" className="block space-y-2 text-sm font-medium">Job title <Input id="opening-title" name="title" required maxLength={200} /></label>
         <label htmlFor="opening-description" className="block space-y-2 text-sm font-medium">Job description <Textarea id="opening-description" name="description" required maxLength={8000} rows={5} /></label>
         <label htmlFor="opening-requirements" className="block space-y-2 text-sm font-medium">Requirements <Textarea id="opening-requirements" name="requirements" maxLength={4000} rows={3} /></label>
-        <label htmlFor="opening-minimum" className="block space-y-2 text-sm font-medium">Minimum experience (months) <Input id="opening-minimum" name="minimum" type="number" min={0} max={960} /></label>
+        <label htmlFor="opening-minimum" className="block space-y-2 text-sm font-medium">Minimum experience (years) <Input id="opening-minimum" name="minimum" type="number" min={0} max={80} step="any" placeholder="e.g. 2 or 2.5" /></label>
         <label htmlFor="opening-attachment" className="block space-y-2 text-sm font-medium">Attach JD (optional) <Input id="opening-attachment" name="attachment" type="file" accept=".pdf,.docx" /></label>
         {error && <ErrorNotice error={error} />}
         <Button type="submit" loading={busy}>Create opening</Button>

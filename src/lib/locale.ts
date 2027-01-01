@@ -60,3 +60,12 @@ export function formatExperience(months: number | null | undefined, unavailable 
   const yearLabel = `${years} ${years === 1 ? "yr" : "yrs"}`;
   return remainder ? yearLabel + " " + monthLabel : yearLabel;
 }
+
+// Experience is stored in months and entered in years. Two decimals keep every month exact.
+export function experienceYears(months: number | null | undefined): number | "" {
+  return months == null ? "" : Number((months / 12).toFixed(2));
+}
+
+export function experienceMonths(years: FormDataEntryValue | null): number | null {
+  return years ? Math.round(Number(years) * 12) : null;
+}
