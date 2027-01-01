@@ -43,6 +43,7 @@ const rules = [
   ["POST", `${tenant}/ats/applications/${uuid}/mail`],
   ["GET", `${tenant}/ats/pipeline`],
   ["GET", `${tenant}/ats/insights`],
+  ["GET", `${tenant}/ats/insights/calls`],
   ["POST", `${tenant}/ats/insights/briefing`],
   ["GET", `${tenant}/ats/applications/${uuid}`],
   ["POST", `${tenant}/ats/applications/${uuid}/actions`],
@@ -146,7 +147,9 @@ export async function forwardRecruitmentRequest(
     : path.endsWith("/ats/question-sets")
       ? ["opening", "limit", "offset", "q"]
       : path.endsWith("/ats/screenings")
-        ? ["opening", "limit", "offset", "q", "status", "sort", "direction"]
+        ? ["opening", "limit", "offset", "q", "status", "sort", "direction", "result", "days", "every_call"]
+      : path.endsWith("/ats/insights/calls")
+        ? ["opening", "days", "every_call"]
       : path.endsWith("/phase2/matches")
         ? ["limit", "offset", "mode", "sort", "direction", "jd", "cv", "run", "score_band"]
         : path.endsWith("/phase2/jds")

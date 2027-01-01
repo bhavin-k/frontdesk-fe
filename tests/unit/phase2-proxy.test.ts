@@ -15,6 +15,8 @@ describe("Phase 2 server bridge", () => {
       ["phase2/cvs", "?city=Pune&state=Maharashtra&source=email"],
       ["phase2/matches", "?mode=history&score_band=50-75"],
       ["ats/screenings", "?status=completed&sort=score&direction=desc"],
+      ["ats/screenings", "?result=completed&days=30&every_call=true"],
+      ["ats/insights/calls", `?opening=${file}&days=30&every_call=true`],
       [`ats/screenings/${batch}/attempts/${file}/waveform`, ""],
       ["ats/question-sets", "?limit=20&offset=20&q=backend"],
       [`ats/question-sets/${file}`, ""],

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Inbox } from "lucide-react";
 import { useBusiness } from "./business-context";
@@ -25,6 +25,7 @@ export function useResource<T>(
     poll?: boolean | number | ((data: T | undefined) => boolean | number);
     staleTime?: number;
     enabled?: boolean;
+    keepPrevious?: boolean;
   } = {},
 ) {
   const { base, userId } = useBusiness();
@@ -34,6 +35,7 @@ export function useResource<T>(
       ? {}
       : { staleTime: options.staleTime }),
     enabled: !!base && options.enabled !== false,
+    placeholderData: options.keepPrevious ? keepPreviousData : undefined,
     queryFn: ({ signal }) => api<T>(`${base}${path}`, {}, signal),
     refetchInterval: (query) => {
       const poll =

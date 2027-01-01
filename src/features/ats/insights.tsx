@@ -9,6 +9,7 @@ import { useBusiness } from "@/features/dashboard/business-context";
 import { ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
 import { scoreBands, type ScoreBand } from "@/features/bulk-intake/types";
 import { matchQueue, workspacePath } from "@/features/bulk-intake/workspace";
+import { CallResults } from "@/features/ats/call-results";
 import { api, displayTime } from "@/features/recruitment/api";
 import { cn } from "@/lib/utils";
 
@@ -85,6 +86,7 @@ function Insights() {
         {ai.isPending && <div className="mt-4 space-y-2"><Skeleton className="h-4 w-4/5" /><Skeleton className="h-4 w-3/5" /></div>}
         {ai.data && <div className="mt-4 space-y-3"><p className="text-sm leading-relaxed">{ai.data.summary}</p><div className="grid gap-2 lg:grid-cols-3">{ai.data.actions.map(({ destination, text }) => <Link key={destination + text} href={destinations[destination]} className="flex items-start justify-between gap-3 rounded-xl border bg-card/80 p-3 text-sm hover:bg-muted"><span>{text}</span><ArrowUpRight className="mt-0.5 size-4 shrink-0 text-violet-600 dark:text-violet-300" /></Link>)}</div><p className="text-xs text-muted-foreground">Based on data at {displayTime(ai.data.as_of)}</p></div>}
       </section>
+      <CallResults />
       <div className="grid gap-4 xl:grid-cols-2">
         <section className={panel}><h2 className="font-semibold">Where applications stand</h2><p className="mb-3 mt-1 text-sm text-muted-foreground">Select a stage to see the applicants in it.</p>{stages.map(([key, label, tone]) => <BarRow key={key} label={label} total={count(key)} max={stageMax} href={"/dashboard/pipeline?step=" + key} color={tone} />)}</section>
         <section className={panel}><h2 className="font-semibold">Job openings</h2><p className="mb-3 mt-1 text-sm text-muted-foreground">Open roles with the most applicants needing review first.</p>{stats.openings.length ? <div className="divide-y">{stats.openings.map(opening => <Link key={opening.id} href={"/dashboard/openings/" + opening.id + "?tab=candidates"} className="group flex items-center gap-3 rounded-lg py-3 hover:bg-muted/30"><span className="rounded-lg bg-muted p-2 text-muted-foreground"><BriefcaseBusiness size={17} /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{opening.title}</p><p className="text-xs text-muted-foreground">{opening.total} applicant{opening.total === 1 ? "" : "s"}</p></div>{opening.review > 0 ? <span className="rounded-full bg-amber-500/12 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">{opening.review} to review</span> : <span className="text-xs text-muted-foreground">Up to date</span>}<ArrowUpRight size={14} className="text-muted-foreground" /></Link>)}</div> : <p className="py-8 text-center text-sm text-muted-foreground">No open roles yet.</p>}<Link href="/dashboard/openings" className="mt-4 inline-flex items-center gap-1 text-sm font-medium hover:underline">View all openings <ArrowUpRight size={14} /></Link></section>

@@ -8,6 +8,7 @@ import { TableCardSkeleton } from "@/components/loading-skeletons";
 import { EmptyState, ErrorNotice, PageIntro, useResource } from "@/features/dashboard/ui";
 import { Pagination, SearchBox, SelectFilter, useListControls, withReturn } from "@/features/bulk-intake/list-controls";
 import type { Paged } from "@/features/bulk-intake/types";
+import { callPeriods, callResults } from "@/features/ats/call-results";
 import { displayTime } from "@/features/recruitment/api";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,13 @@ export function ScreeningCatalog() {
   if (opening) query.set("opening", opening);
   if (status) query.set("status", status);
   if (search) query.set("q", search);
+  const result = controls.params.get("result") ?? "";
+  const days = controls.params.get("days") ?? "";
+  const everyCall = controls.params.get("every_call") === "true";
+  if (result) query.set("result", result);
+  if (result && days) query.set("days", days);
+  if (result && everyCall) query.set("every_call", "true");
+  const period = callPeriods[days as keyof typeof callPeriods];
   const resource = useResource<Catalog>("/ats/screenings?" + query, { poll: 15000 });
   const data = resource.data;
   const openings = data?.openings ?? [];
@@ -98,11 +106,19 @@ export function ScreeningCatalog() {
             <option value="">All statuses</option>
             {Object.entries(statuses).map(([key, value]) => <option key={key} value={key}>{value[0]}</option>)}
           </SelectFilter>
+          <SelectFilter label="Call result" value={result} onChange={value => controls.change({ result: value, days: "", every_call: "" })}>
+            <option value="">All results</option>
+            {Object.entries(callResults).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
+          </SelectFilter>
           <SelectFilter label="Sort by" value={controls.params.get("order") ?? "date:desc"} onChange={value => controls.change({ order: value })}>
             <option value="date:desc">Recent calls</option><option value="score:desc">Highest score</option>
             <option value="name:asc">Name A–Z</option>
           </SelectFilter>
         </div>
+        {result && (period || everyCall) && <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-sm text-muted-foreground">
+          {everyCall ? "Candidates with any call that ended this way" : "Candidates whose latest call ended this way"}{period && ` · ${period}`}
+          <Button size="sm" variant="ghost" onClick={() => controls.change({ result: "", days: "", every_call: "" })}>Clear</Button>
+        </div>}
         {data.items.length ? <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-y bg-muted/40 text-xs text-muted-foreground"><tr>

@@ -43,6 +43,7 @@ test-results/
 !/tests/unit/screening-catalog.test.tsx
 !/tests/unit/mailbox-reconnect-banner.test.tsx
 !/tests/unit/voice-settings.test.tsx
+!/tests/unit/call-results.test.tsx
 
 # Temporary files, database exports and editor backups
 *.tmp
