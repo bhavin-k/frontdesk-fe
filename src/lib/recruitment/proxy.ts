@@ -3,6 +3,7 @@ import { apiOrigin, readBody } from "./http";
 const uuid =
   "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 const tenant = `/tenants/${uuid}`;
+const voiceProvider = "(?:sarvam|openai|cartesia)";
 const rules = [
   ["GET", "/me"],
   ["POST", "/tenants"],
@@ -68,6 +69,12 @@ const rules = [
   ["POST", `${tenant}/ats/question-sets/${uuid}/assign`],
   ["GET", `${tenant}/screening-hours`],
   ["PATCH", `${tenant}/screening-hours`],
+  ["GET", `${tenant}/voice-settings`],
+  ["PATCH", `${tenant}/voice-settings`],
+  ["GET", `${tenant}/voice-settings/${voiceProvider}/voices`],
+  ["GET", `${tenant}/voice-settings/${voiceProvider}/sample`],
+  ["POST", `${tenant}/voice-settings/keys`],
+  ["DELETE", `${tenant}/voice-settings/keys/${voiceProvider}`],
   ["GET", `${tenant}/retention-settings`],
   ["PATCH", `${tenant}/retention-settings`],
   ["PATCH", `${tenant}/members/${uuid}`],
@@ -147,6 +154,7 @@ export async function forwardRecruitmentRequest(
           : path.endsWith("/phase2/cvs")
             ? ["limit", "offset", "q", "status", "sort", "direction", "needs_details", "city", "state", "source"]
             : path.endsWith("/phase2/email-intake") ? ["offset"]
+            : path.endsWith("/sample") ? ["voice", "language"]
             : path.endsWith("/phase2/batches")
               ? ["limit", "offset", "direction"]
               : [];
@@ -156,7 +164,8 @@ export async function forwardRecruitmentRequest(
   }
   target.search = incoming.search;
   const headers = new Headers({ Authorization: `Bearer ${options.token}` });
-  const audio = request.method === "GET" && path.includes("/ats/screenings/") && path.endsWith("/audio");
+  const audio = request.method === "GET" &&
+    ((path.includes("/ats/screenings/") && path.endsWith("/audio")) || path.endsWith("/sample"));
   const range = request.headers.get("Range");
   if (audio && range) headers.set("Range", range);
   const contentType = request.headers.get("content-type");

@@ -25,6 +25,26 @@ describe("Phase 2 server bridge", () => {
       expect(String(fetcher.mock.calls.at(-1)?.[0])).toBe(baseURL + "/api/v1/" + path.join("/") + query);
     }
   });
+  it("forwards voice settings and plays voice samples", async () => {
+    const call = (method: string, route: string, fetcher: typeof fetch, body?: string) => {
+      const path = ["tenants", tenant, "voice-settings", ...route.split("?")[0].split("/").filter(Boolean)];
+      const query = route.includes("?") ? "?" + route.split("?")[1] : "";
+      return forwardRecruitmentRequest(new Request(origin + "/api/recruitment/" + path.join("/") + query, {
+        method, body, headers: { Origin: origin, ...(body ? { "content-type": "application/json" } : {}) },
+      }), path, { token: "fixture-session", baseURL, origin, fetcher });
+    };
+    const json = vi.fn<typeof fetch>(async () => Response.json({}));
+    for (const [method, route, body] of [["GET", ""], ["PATCH", "", "{}"], ["GET", "sarvam/voices"],
+      ["POST", "keys", "{}"], ["DELETE", "keys/openai"]])
+      expect((await call(method, route, json, body)).status).toBe(200);
+    expect((await call("GET", "other/voices", json)).status).toBe(404);
+    expect((await call("GET", "sarvam/sample?text=hello", json)).status).toBe(400);
+
+    const audio = vi.fn<typeof fetch>(async () => new Response("wave", { headers: { "content-type": "audio/wav" } }));
+    const sample = await call("GET", "sarvam/sample?voice=ishita_enhi_customer&language=en-IN", audio);
+    expect(sample.headers.get("content-type")).toBe("audio/wav");
+    expect(await sample.text()).toBe("wave");
+  });
   it("forwards the missing details filter for the candidate catalog", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ items: [] }));
     const options = { token: "fixture-session", baseURL, origin, fetcher };

@@ -26,7 +26,7 @@ function redirectToLogin() {
 
 const feedback: Record<string,string> = {
   reprocess:"CV processing queued.",clear:"Miscellaneous emails cleared.",
-  "screening-hours":"Screening hours saved.",
+  "screening-hours":"Screening hours saved.","voice-settings":"Voice settings saved.",keys:"Key checked and saved.",
   publish:"Job description publication queued.",assign:"Question bank assigned.",invite:"Screening invitation queued.",
   "start-ai":"Screening call queued.",pause:"Automation paused.",resume:"Automation resumed.",
   archive:"Moved to archive.",restore:"Restored from archive.",rematch:"Matching queued.",
@@ -42,6 +42,8 @@ function notify(path:string,init:RequestInit,ok:boolean){
   if(typeof window==="undefined"||!init.method||!["PUT","PATCH","DELETE","POST"].includes(init.method.toUpperCase()))return;
   const route=path.split("?")[0].split("/");
   if(route[1]!=="tenants"||route.includes("inbox")||route.includes("preview")||route.includes("search"))return;
+  // Voice settings show the reason next to the field; a generic toast would cover it.
+  if(!ok && route.includes("voice-settings"))return;
   let action=route.at(-1)||"";
   if(action==="actions" && typeof init.body==="string"){
     try{action=JSON.parse(init.body).action;}catch{action="actions";}

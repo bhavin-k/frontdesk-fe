@@ -137,3 +137,18 @@
     animation: none;
   }
 }
+
+/* Voice settings: the bars of a playing voice sample. */
+.voice-wave-playing {
+  animation: voice-wave 0.9s ease-in-out infinite alternate;
+}
+@keyframes voice-wave {
+  from {
+    transform: scaleY(0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-wave-playing {
+    animation: none;
+  }
+}

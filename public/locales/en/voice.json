@@ -1,0 +1,127 @@
+{
+  "title": "Voice & calls",
+  "description": "How Frontdesk listens, thinks and speaks on screening calls.",
+  "readOnly": "Ask an admin to change these settings. You can still listen to the voices.",
+  "cancel": "Cancel",
+  "current": {
+    "unsaved": "Not saved yet"
+  },
+  "gender": {
+    "all": "All",
+    "female": "Female",
+    "male": "Male"
+  },
+  "languages": {
+    "en-IN": "English",
+    "hi-IN": "Hindi"
+  },
+  "speaks": {
+    "english": "English",
+    "both": "English + Hindi"
+  },
+  "styles": {
+    "friendly": "Friendly",
+    "lively": "Lively",
+    "warm": "Warm",
+    "conversational": "Conversational",
+    "formal": "Formal",
+    "calm": "Calm",
+    "clear": "Clear",
+    "firm": "Firm"
+  },
+  "sample": {
+    "play": "Play {{name}} in {{language}}",
+    "stop": "Stop {{name}} in {{language}}",
+    "failed": "This sample could not be played. Try again."
+  },
+  "language": {
+    "title": "Call language",
+    "description": "Every call starts in English.",
+    "english": "English",
+    "englishHint": "The whole call is in English.",
+    "both": "English + Hindi",
+    "bothHint": "Switches to Hindi if the candidate asks for it."
+  },
+  "picker": {
+    "title": "Choose a voice",
+    "gender": "Filter by gender",
+    "style": "Filter by style",
+    "anyStyle": "Any style",
+    "source": "Voice provider",
+    "recommended": "Recommended for screening calls",
+    "showAll": "Show all {{total}} voices",
+    "showRecommended": "Show recommended only",
+    "empty": "No voices match. Try another gender or style."
+  },
+  "keys": {
+    "title": "Use your own provider account",
+    "description": "Optional. Calls already work without this.",
+    "status": {
+      "included": "Included",
+      "connected": "Connected",
+      "rejected": "Needs attention",
+      "needs_key": "Not connected",
+      "coming_soon": "Coming soon"
+    },
+    "about": {
+      "included": "Ready to use. Add your own key to have {{name}} bill you for the voice.",
+      "connected": "{{name}} bills your account for the voice. The rest of the call stays included.",
+      "rejected": "{{name}} stopped accepting this key. Calls use the Frontdesk account until you replace it.",
+      "needs_key": "Add a {{name}} key to use its voices. {{name}} bills you for the voice.",
+      "coming_soon": "{{name}} voices are being tested on real calls."
+    },
+    "ending": "Key ending in {{digits}}",
+    "add": "Add key",
+    "replace": "Replace",
+    "remove": "Remove",
+    "label": "{{name}} API key",
+    "safe": "Stored encrypted. Nobody can view it again, including you.",
+    "save": "Check and save",
+    "checking": "Checking the key",
+    "notReady": "Saving keys is not set up on this server yet. Contact Frontdesk support.",
+    "removeTitle": "Remove the {{name}} key?",
+    "removeDescription": "New bookings that used this provider's voices go back to the default voice. Calls keep working."
+  },
+  "save": {
+    "title": "Unsaved changes",
+    "hint": "Applies to calls booked from now on. Booked calls keep their settings.",
+    "mismatch": "{{name}} speaks English only. Choose a voice that also speaks Hindi.",
+    "discard": "Discard",
+    "action": "Save changes",
+    "saving": "Saving",
+    "choose": "Choose a voice"
+  },
+  "cards": {
+    "listening": {
+      "label": "Listening",
+      "about": "Understands what the candidate says"
+    },
+    "thinking": {
+      "label": "Thinking",
+      "title": "AI interviewer",
+      "about": "Asks your questions and follows up"
+    },
+    "speaking": {
+      "label": "Speaking"
+    },
+    "open": "{{label}} details",
+    "change": "Change voice",
+    "browse": "Browse voices",
+    "changeModel": "Change model",
+    "viewModel": "View model"
+  },
+  "panel": {
+    "listening": "Turns the candidate's speech into text during the call.",
+    "thinking": "Runs the conversation using your approved questions.",
+    "speaking": "Choose who your candidates hear. Press play to hear how a call begins, at phone quality.",
+    "provider": "Provider",
+    "languages": "Understands",
+    "model": "Model",
+    "cost": "Account",
+    "included": "Provided by Frontdesk",
+    "recommended": "{{model}} (Recommended)",
+    "modelHint": "The recommended model is the one Frontdesk uses by default. The others were checked in simulated calls.",
+    "voiceModel": "{{provider}} voice model",
+    "voiceModelHint": "Each model has its own voices. Choose one below."
+  }
+}

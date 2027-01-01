@@ -11,12 +11,12 @@ import { Button } from "@/components/ui/button";
 import { workspacePath } from "@/features/bulk-intake/workspace";
 
 type Alert = { id:string; label:string; application_id?:string; revision_id?:string; path?:string; created_at:string;
-  action?:"confirm_withdrawal"|"confirm_opt_out"|null; resolution?:string|null; mailbox_id?:string|null };
+  action?:"confirm_withdrawal"|"confirm_opt_out"|null; resolution?:string|null; mailbox_id?:string|null; voice_provider?:string|null };
 type Contact = { phone:string; id:string; name:string; email:string; phone_e164:string|null; pending_phone:string|null; status:string;
   application_id:string; resume_revision_id:string; title:string };
 type Inbox = { alerts:Alert[]; reviews:Contact[] };
 const reviewPath = "/dashboard/miscellaneous";
-const linkFor = (item:Alert) => item.mailbox_id ? "/dashboard/settings/integrations" : item.revision_id ? workspacePath+"/cvs/"+item.revision_id : item.action || item.label.startsWith("Shared phone") ? reviewPath :
+const linkFor = (item:Alert) => item.voice_provider ? "/dashboard/settings/voice" : item.mailbox_id ? "/dashboard/settings/integrations" : item.revision_id ? workspacePath+"/cvs/"+item.revision_id : item.action || item.label.startsWith("Shared phone") ? reviewPath :
   item.application_id ? "/dashboard/pipeline/"+item.application_id : "/dashboard/pipeline";
 
 export function Notifications() {

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export function SettingsShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation("dashboard");
   const pathname = usePathname();
-  const settings = ["business", "team", "integrations", "retention", "appearance"] as const;
+  const settings = ["business", "team", "voice", "integrations", "retention", "appearance"] as const;
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("settings.title")} />

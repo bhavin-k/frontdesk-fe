@@ -13,6 +13,7 @@ import analytics from "../public/locales/en/analytics.json";
 import ranking from "../public/locales/en/ranking.json";
 import alerts from "../public/locales/en/alerts.json";
 import companyEmail from "../public/locales/en/company-email.json";
+import voice from "../public/locales/en/voice.json";
 import { type SupportedLocale } from "@/lib/locale";
 
 export const englishResources = {
@@ -29,6 +30,7 @@ export const englishResources = {
   ranking,
   alerts,
   companyEmail,
+  voice,
 };
 export function createI18nInstance(
   input: {
