@@ -51,12 +51,6 @@ it("tells HR to wait while the call is in progress", async () => {
   expect(refetch).not.toHaveBeenCalled();
 });
 
-it("hides the action from viewers", () => {
-  fixtures.role = "viewer";
-  render(<WithdrawConsent screening="screening" onWithdrawn={vi.fn()} />);
-  expect(screen.queryByRole("button")).toBeNull();
-});
-
 function candidateBackend(withdraw: Response) {
   const fetcher = vi.fn<typeof fetch>(async (url) => {
     const path = String(url);

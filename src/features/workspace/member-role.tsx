@@ -23,7 +23,7 @@ export function MemberRoleSelect({ member }: { member: Member }) {
           });
         }}
       >
-        {["admin", "manager", "recruiter", "viewer"].map((role) => (
+        {["admin", "recruiter"].map((role) => (
           <NativeSelectOption key={role} value={role}>
             {t(`roles.${role}`)}
           </NativeSelectOption>

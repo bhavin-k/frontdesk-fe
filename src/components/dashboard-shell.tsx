@@ -87,7 +87,7 @@ function Navigation({
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { business } = useBusiness();
-  const canBulkMatch = business !== null && business.role !== "viewer";
+  const canBulkMatch = business !== null;
   const { item: current } = activeNavigation(pathname);
   return (
     <Sidebar

@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { api } from "@/features/recruitment/api";
-import type { Member, Retention } from "@/features/recruitment/types";
+import type { Member, MemberInvite, Retention } from "@/features/recruitment/types";
 import { useBusiness } from "./business-context";
 import { useResource, ErrorNotice } from "./ui";
 import { SectionBlock } from "@/components/section-block";
@@ -19,13 +19,13 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Field,
   FieldGroup,
   FieldLabel,
-  FieldDescription,
 } from "@/components/ui/field";
 import {
   NativeSelect,
@@ -106,7 +106,7 @@ function ScreeningHoursCard() {
 
 export function BusinessSettingsPage() {
   const { t } = useTranslation("dashboard");
-  const { business, userId } = useBusiness();
+  const { business } = useBusiness();
   return (
     <SectionBlock
       title={t("settings.business")}
@@ -119,18 +119,10 @@ export function BusinessSettingsPage() {
               {t("settings.businessName")}
             </dt>
             <dd>{business?.name}</dd>
-            <dt className="text-muted-foreground">
-              {t("settings.businessId")}
-            </dt>
-            <dd className="break-all font-mono text-xs">
-              {business?.tenant_id}
-            </dd>
             <dt className="text-muted-foreground">{t("settings.timezone")}</dt>
             <dd>India Standard Time · Asia/Kolkata</dd>
             <dt className="text-muted-foreground">{t("settings.role")}</dt>
             <dd>{business ? t("workspace:roles." + business.role) : "—"}</dd>
-            <dt className="text-muted-foreground">{t("settings.yourId")}</dt>
-            <dd className="break-all font-mono text-xs">{userId}</dd>
           </dl>
           <p className="mt-6 text-sm text-muted-foreground">
             {t("settings.noEdit")}
@@ -142,39 +134,43 @@ export function BusinessSettingsPage() {
   );
 }
 
+const inviteBadge = { pending: "warning", expired: "danger", joined: "success", cancelled: "neutral" } as const;
+const shortDate = (value: string) =>
+  new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+
 export function TeamSettingsPage() {
   const { t } = useTranslation("dashboard");
-  const { base, userId } = useBusiness();
+  const { base, business, userId } = useBusiness();
+  const isAdmin = business?.role === "admin";
   const query = useQueryClient();
   const retention = useResource<Retention>("/retention-settings");
   const members = useResource<Member[]>("/members");
+  const invites = useResource<MemberInvite[]>("/member-invites", { enabled: isAdmin });
   const [remove, setRemove] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
-  async function add(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
+  async function changeInvites(path: string, init: RequestInit) {
     setBusy(true);
     setError(null);
     try {
-      await api(`${base}/members`, {
-        method: "POST",
-        body: JSON.stringify({ user_id: data.get("member") }),
-      });
-      form.reset();
-      // An invalidated query can reuse a list fetch that started before the save.
-      await query.cancelQueries({
-        queryKey: ["recruitment", userId, base, "/members"],
-        exact: true,
-      });
-      await query.invalidateQueries({ queryKey: ["recruitment"] });
-      toast.success(t("settings.saved"));
+      await api(`${base}/member-invites${path}`, init);
+      return true;
     } catch (cause) {
       setError(cause as Error);
+      return false;
     } finally {
+      // An invite is kept even when its email fails, so the list always reloads.
+      await invites.refetch();
       setBusy(false);
     }
+  }
+  const sendInvite = (email: string, role: string) =>
+    changeInvites("", { method: "POST", body: JSON.stringify({ email, role }) });
+  async function invite(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    if (await sendInvite(String(data.get("email")), String(data.get("role")))) form.reset();
   }
   async function confirmRemove() {
     setBusy(true);
@@ -200,38 +196,57 @@ export function TeamSettingsPage() {
         {(error || members.error) && (
           <ErrorNotice error={(error || members.error)!} />
         )}
-        <Card className="mb-5 border-0 bg-muted/40">
+        {isAdmin && <Card className="mb-5 border-0 bg-muted/40">
           <CardHeader>
-            <CardTitle>{t("settings.add")}</CardTitle>
-            <CardDescription>{t("settings.registeredHint")}</CardDescription>
+            <CardTitle>{t("settings.invite")}</CardTitle>
+            <CardDescription>{t("settings.inviteHint")}</CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={add}>
+          <CardContent className="space-y-5">
+            <form onSubmit={invite}>
               <FieldGroup className="gap-3 sm:flex-row sm:items-end">
                 <Field className="flex-1">
-                  <FieldLabel htmlFor="member-id">
-                    {t("settings.memberId")}
-                  </FieldLabel>
-                  <Input
-                    id="member-id"
-                    name="member"
-                    required
-                    pattern="[0-9a-fA-F-]{36}"
-                    disabled={busy}
-                  />
-                  <FieldDescription>
-                    {t("settings.yourId")}:{" "}
-                    <code className="break-all">{userId}</code>
-                  </FieldDescription>
+                  <FieldLabel htmlFor="invite-email">{t("settings.inviteEmail")}</FieldLabel>
+                  <Input id="invite-email" name="email" type="email" required maxLength={320} disabled={busy} />
+                </Field>
+                <Field className="sm:w-44">
+                  <FieldLabel htmlFor="invite-role">{t("settings.role")}</FieldLabel>
+                  <NativeSelect id="invite-role" name="role" defaultValue="recruiter" disabled={busy}>
+                    {["recruiter", "admin"].map((role) => (
+                      <NativeSelectOption key={role} value={role}>{t("workspace:roles." + role)}</NativeSelectOption>
+                    ))}
+                  </NativeSelect>
                 </Field>
                 <Button className="w-fit" type="submit" loading={busy}>
                   <Plus data-icon="inline-start" />
-                  {t("settings.add")}
+                  {t("settings.sendInvite")}
                 </Button>
               </FieldGroup>
             </form>
+            {invites.error && <ErrorNotice error={invites.error} />}
+            {!!invites.data?.length && <div>
+              <h3 className="text-sm font-medium">{t("settings.sentInvites")}</h3>
+              <ul className="divide-y">{invites.data.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                  <div className="min-w-0 space-y-1">
+                    <p className="flex flex-wrap items-center gap-2 font-medium">
+                      <span className="break-all">{item.email}</span>
+                      <Badge variant={inviteBadge[item.status]}>{t("settings.inviteStatus." + item.status)}</Badge>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {t("workspace:roles." + item.role)} · {t("settings.inviteSent", { date: shortDate(item.sent_at) })}
+                      {item.status === "pending" && " · " + t("settings.inviteExpires", { date: shortDate(item.expires_at) })}
+                    </p>
+                  </div>
+                  {item.status !== "joined" && <div className="flex gap-2">
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void sendInvite(item.email, item.role)}>{t("settings.resendInvite")}</Button>
+                    {item.status === "pending" && <Button size="sm" variant="ghost" disabled={busy}
+                      onClick={() => void changeInvites("/" + item.id, { method: "DELETE" })}>{t("settings.cancelInvite")}</Button>}
+                  </div>}
+                </li>
+              ))}</ul>
+            </div>}
           </CardContent>
-        </Card>
+        </Card>}
         {members.isPending ? (
           <TableCardSkeleton columns={3} />
         ) : (
@@ -258,14 +273,14 @@ export function TeamSettingsPage() {
                       <MemberRoleSelect member={member} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
+                      {isAdmin && <Button
                         size="sm"
                         variant="outline"
                         disabled={busy || members.data.length <= 1}
                         onClick={() => setRemove(member.user_id)}
                       >
                         {t("settings.remove")}
-                      </Button>
+                      </Button>}
                     </TableCell>
                   </TableRow>
                 ))}

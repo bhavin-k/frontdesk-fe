@@ -107,7 +107,7 @@ function QuestionEditor({ opening, initial }: { opening: string | null; initial?
   const router = useRouter();
   const openings = useResource<{ openings: { id: string; title: string }[] }>("/ats/pipeline?limit=1");
   const [duration, setDuration] = useState(initial?.duration_minutes ?? 10);
-  const { base, business } = useBusiness();
+  const { base } = useBusiness();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const query = new URLSearchParams({ opening: opening ?? "", limit: String(pickerSize), offset: "0" });
@@ -126,7 +126,7 @@ function QuestionEditor({ opening, initial }: { opening: string | null; initial?
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<Error>();
   const [notice, setNotice] = useState("");
-  const canWrite = Boolean(base && business?.role !== "viewer" && !initial?.archived_at);
+  const canWrite = Boolean(base && !initial?.archived_at);
   const valid = name.trim() && questions.length && questions.every((question) =>
     question.prompt_text.trim() && question.rubric.every((item) => item.description.trim() && item.points > 0));
 

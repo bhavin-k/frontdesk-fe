@@ -20,12 +20,12 @@ const linkFor = (item:Alert) => item.voice_provider ? "/dashboard/settings/voice
   item.application_id ? "/dashboard/pipeline/"+item.application_id : "/dashboard/pipeline";
 
 export function Notifications() {
-  const {base,userId,business}=useBusiness();
+  const {base,userId}=useBusiness();
   const [open,setOpen]=useState(false);
   const [history,setHistory]=useState<Alert[]>([]);
   const seen=useRef<Set<string> | null>(null);
   const [unreadActivity,setUnreadActivity]=useState(false);
-  const {data,error}=useResource<Inbox>("/ats/inbox",{poll:15000,enabled:business?.role!=="viewer"});
+  const {data,error}=useResource<Inbox>("/ats/inbox",{poll:15000});
   const key="frontdesk:"+userId+":"+base;
   useEffect(()=>{
     seen.current=null;
@@ -73,7 +73,7 @@ export function Notifications() {
       });
     }
   },[data,open]);
-  if (!base || business?.role==="viewer") return null;
+  if (!base) return null;
   const items=[...(data?.alerts??[]),...history].sort((a,b)=>b.created_at.localeCompare(a.created_at));
   return <div className="relative">
     <Button variant="outline" size="icon" aria-label="Notifications" aria-expanded={open} onClick={()=>{setOpen(!open);setUnreadActivity(false);}}>

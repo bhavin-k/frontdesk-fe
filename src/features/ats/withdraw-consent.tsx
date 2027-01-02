@@ -9,10 +9,10 @@ import { api, ApiError } from "@/features/recruitment/api";
 
 /** HR records a consent withdrawal the candidate sent another way, such as by email or phone. */
 export function WithdrawConsent({ screening, onWithdrawn }: { screening: string; onWithdrawn: () => unknown }) {
-  const { base, business } = useBusiness();
+  const { base } = useBusiness();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  if (!base || business?.role === "viewer") return null;
+  if (!base) return null;
 
   async function withdraw() {
     setPending(true);

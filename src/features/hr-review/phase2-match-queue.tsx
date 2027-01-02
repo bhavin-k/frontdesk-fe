@@ -65,7 +65,7 @@ const modes = [["pending", "CV matches"], ["uncertain", "Missing details"], ["hi
 export function Phase2MatchQueue() {
   const { business } = useBusiness();
   const summary = usePhase2Summary(true);
-  if (!business || business.role === "viewer") return null;
+  if (!business) return null;
   if (summary.isPending) return (
     <div role="status" aria-label="Loading match summary" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5">
       <div className="space-y-2">

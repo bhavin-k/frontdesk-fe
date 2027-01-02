@@ -70,12 +70,9 @@
   "tooMany": "Choose no more than 50 CVs at a time.",
   "clear": "Clear completed",
   "role": "Company role",
-  "readOnly": "Your Viewer role has read-only access.",
   "roles": {
     "admin": "Administrator",
-    "manager": "Manager",
-    "recruiter": "Recruiter",
-    "viewer": "Viewer"
+    "recruiter": "Recruiter / HR"
   },
   "stages": {
     "review": "Review",

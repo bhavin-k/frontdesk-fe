@@ -57,7 +57,7 @@ export function matchRunResult(run: MatchRun) {
 export function usePhase2Summary(poll = false) {
   const { business } = useBusiness();
   return useResource<WorkspaceSummary>(summaryPath, {
-    enabled: Boolean(business && business.role !== "viewer"),
+    enabled: Boolean(business),
     staleTime: 15_000,
     poll: (summary) => poll && summary
       ? summary.runs.some((run) => activeRuns.has(run.status)) ? activePollMs : idlePollMs
@@ -117,10 +117,8 @@ export function MatchNotifications() {
 export function Workspace({ children }: { children: ReactNode }) {
   const { business } = useBusiness();
   const summary = usePhase2Summary();
-  if (business?.role === "viewer" || (
-    summary.error instanceof ApiError && (
-      summary.error.code === "PHASE2_DISABLED" || summary.error.status === 403
-    )
+  if (summary.error instanceof ApiError && (
+    summary.error.code === "PHASE2_DISABLED" || summary.error.status === 403
   )) {
     return <ErrorNotice error={new Error("Bulk Match is unavailable for this workspace.")} />;
   }

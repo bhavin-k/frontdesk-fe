@@ -88,7 +88,7 @@ export function PasswordInput({
   );
 }
 
-export function AuthCard({ mode }: { mode: "login" | "signup" }) {
+export function AuthCard({ mode, email: invitedEmail }: { mode: "login" | "signup"; email?: string }) {
   const router = useRouter();
   // Inputs work from first paint; only the buttons wait for JavaScript, so a
   // pre-hydration submit can never post credentials as a plain form.
@@ -210,6 +210,7 @@ export function AuthCard({ mode }: { mode: "login" | "signup" }) {
               spellCheck={false}
               required
               maxLength={320}
+              defaultValue={invitedEmail}
             />
           </Field>
           {/* Grid keeps "Forgot?" on the label row while it follows the input in tab order. */}

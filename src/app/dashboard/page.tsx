@@ -61,7 +61,7 @@ export default function OverviewPage() {
   const matches = usePhase2Summary(true);
   const counts = pipeline.data?.counts;
   const readyMatches = matches.data?.ready_for_hr ?? counts?.review ?? 0;
-  const canUpload = Boolean(business && business.role !== "viewer");
+  const canUpload = Boolean(business);
   const hour = Number(
     new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(new Date()),
   );

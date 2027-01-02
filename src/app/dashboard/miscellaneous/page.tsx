@@ -18,12 +18,12 @@ type Queue = {
 };
 
 export default function Miscellaneous() {
-  const { base, business } = useBusiness();
+  const { base } = useBusiness();
   const [offset, setOffset] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<Error>();
   const { data, isPending, refetch, error: loadError } = useResource<Queue>(
-    "/phase2/email-intake?offset=" + offset, { poll: 15000, enabled: business?.role !== "viewer" }
+    "/phase2/email-intake?offset=" + offset, { poll: 15000 }
   );
   async function resolve(id?: string) {
     if (!base || saving) return;
@@ -42,7 +42,6 @@ export default function Miscellaneous() {
       setSaving(false);
     }
   }
-  if (business?.role === "viewer") return <p>Recruiter access is required.</p>;
   return <main className="space-y-6">
     <h1 className="type-page-title">Miscellaneous</h1>
     <WithdrawalReview />

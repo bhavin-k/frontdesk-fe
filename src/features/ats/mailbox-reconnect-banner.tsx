@@ -17,7 +17,7 @@ export function MailboxReconnectBanner() {
   // Shares the notification bell's query, so this adds no extra polling.
   const { data } = useResource<{ reconnect?: Broken[] }>("/ats/inbox", {
     poll: 15000,
-    enabled: !!business && business.role !== "viewer",
+    enabled: !!business,
   });
   const broken = data?.reconnect ?? [];
   if (!broken.length) return null;

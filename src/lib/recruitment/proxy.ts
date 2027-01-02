@@ -7,6 +7,7 @@ const voiceProvider = "(?:sarvam|openai|cartesia)";
 const rules = [
   ["GET", "/me"],
   ["POST", "/tenants"],
+  ["POST", `/member-invites/${uuid}/accept`],
   ["GET", tenant],
   ["POST", `${tenant}/phase2/batches`],
   ["GET", `${tenant}/phase2/batches`],
@@ -80,7 +81,9 @@ const rules = [
   ["PATCH", `${tenant}/retention-settings`],
   ["PATCH", `${tenant}/members/${uuid}`],
   ["GET", `${tenant}/members`],
-  ["POST", `${tenant}/members`],
+  ["GET", `${tenant}/member-invites`],
+  ["POST", `${tenant}/member-invites`],
+  ["DELETE", `${tenant}/member-invites/${uuid}`],
   ["DELETE", `${tenant}/members/${uuid}`],
 ].map(([method, path]) => ({ method, pattern: new RegExp(`^${path}$`) }));
 

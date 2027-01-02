@@ -9,6 +9,7 @@ function identityForUser(identity: Identity, userId: string): Identity | undefin
   return identity.user_id === userId ? {
     user_id: identity.user_id,
     memberships: identity.memberships.map(({ tenant_id, name, role }) => ({ tenant_id, name, role })),
+    invites: identity.invites.map(({ id, name, role }) => ({ id, name, role })),
   } : undefined;
 }
 

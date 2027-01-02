@@ -10,6 +10,7 @@ vi.mock("@/features/recruitment/api", () => ({ api: vi.fn(), tenantPath: (id: st
 
 const identity = {
   user_id: "user",
+  invites: [],
   memberships: [
     { tenant_id: "first", name: "First Fictional Co", role: "recruiter" as const },
     { tenant_id: "second", name: "Second Fictional Co", role: "admin" as const },

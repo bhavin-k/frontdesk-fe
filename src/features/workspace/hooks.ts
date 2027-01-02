@@ -12,7 +12,7 @@ export function useWorkspaceAction() {
   const [error, setError] = useState<Error | null>(null);
   const inFlight = useRef(false);
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
-  const canWrite = !!business && business.role !== "viewer";
+  const canWrite = !!business;
   async function run(
     path: string,
     method: "POST" | "PATCH" | "DELETE",

@@ -20,7 +20,7 @@ export function OpeningStatusAction({ job }: { job: JobDetails }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error>();
   const closing = job.opening_status === "open";
-  if (!base || !business || business.role === "viewer" || !["open", "closed"].includes(job.opening_status)) return null;
+  if (!base || !business || !["open", "closed"].includes(job.opening_status)) return null;
   const label = closing ? "Close opening" : "Reopen opening";
 
   async function submit() {

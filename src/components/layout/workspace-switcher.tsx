@@ -53,7 +53,7 @@ export function WorkspaceSwitcher() {
                 {state.business?.name ?? t("workspace.choose")}
               </span>
               <span className="truncate text-xs text-muted-foreground">
-                {state.business?.role ?? t("workspace.role")}
+                {state.business ? t("workspace:roles." + state.business.role) : t("workspace.role")}
               </span>
             </div>
             <ChevronsUpDown aria-hidden="true" className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />

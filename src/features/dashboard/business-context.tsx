@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { BriefcaseBusiness, Plus } from "lucide-react";
 import { api, tenantPath } from "@/features/recruitment/api";
-import type { Identity, Membership } from "@/features/recruitment/types";
+import type { CompanyInvite, Identity, Membership } from "@/features/recruitment/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -35,6 +35,7 @@ import { RefreshFailed } from "@/components/refresh-failed";
 
 type BusinessContext = {
   memberships: Membership[];
+  invites: CompanyInvite[];
   business: Membership | null;
   base: string | null;
   userId: string;
@@ -101,6 +102,45 @@ function CreateBusiness({ onCreated }: { onCreated: (id: string) => void }) {
   );
 }
 
+function CompanyInvites() {
+  const { t } = useTranslation("dashboard");
+  const { invites, switchBusiness } = useBusiness();
+  const queryClient = useQueryClient();
+  const [joining, setJoining] = useState("");
+  const [error, setError] = useState("");
+  async function join(id: string) {
+    setJoining(id);
+    setError("");
+    try {
+      const { tenant_id } = await api<{ tenant_id: string }>("/member-invites/" + id + "/accept", { method: "POST", body: "{}" });
+      // The new company must be listed before it is selected, or the cookie falls back to the old one.
+      await queryClient.invalidateQueries({ queryKey: ["identity"] });
+      switchBusiness(tenant_id);
+    } catch (cause) {
+      setError((cause as Error).message);
+      await queryClient.invalidateQueries({ queryKey: ["identity"] });
+    } finally {
+      setJoining("");
+    }
+  }
+  return <>
+    {invites.map((invite) => (
+      <Card key={invite.id} className="mb-6">
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>{t("invite.title", { company: invite.name })}</CardTitle>
+          <CardDescription>{t("invite.description", { role: t("workspace:roles." + invite.role) })}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button loading={joining === invite.id} disabled={Boolean(joining)} onClick={() => void join(invite.id)}>
+            {t("invite.join", { company: invite.name })}
+          </Button>
+        </CardContent>
+      </Card>
+    ))}
+    {error && <Alert variant="destructive" className="mb-6"><AlertDescription>{error}</AlertDescription></Alert>}
+  </>;
+}
+
 export function BusinessProvider({
   userId,
   initialBusinessId,
@@ -124,6 +164,7 @@ export function BusinessProvider({
     staleTime: 30000,
   });
   const memberships = identity.data?.memberships ?? [];
+  const invites = identity.data?.invites ?? [];
   // A stale cookie (left by a removed membership) falls back to the first business instead of the create form.
   const business = memberships.find((item) => item.tenant_id === selected) ?? memberships[0] ?? null;
   // Wait for an in-flight refetch so a business created a moment ago is not overwritten.
@@ -145,6 +186,7 @@ export function BusinessProvider({
     <Context.Provider
       value={{
         memberships,
+        invites,
         business,
         base: business ? tenantPath(business.tenant_id) : null,
         userId,
@@ -192,6 +234,7 @@ export function useBusiness() {
 export function BusinessBoundary({ children }: { children: ReactNode }) {
   const state = useBusiness();
   const { t } = useTranslation("dashboard");
+  const [creating, setCreating] = useState(false);
   if (state.pending) return <TableCardSkeleton />;
   if (state.error && !state.business)
     return (
@@ -203,6 +246,13 @@ export function BusinessBoundary({ children }: { children: ReactNode }) {
           </Button>
         </AlertDescription>
       </Alert>
+    );
+  if (!state.business && state.invites.length > 0 && !creating)
+    return (
+      <div className="mx-auto w-full max-w-xl py-12">
+        <CompanyInvites />
+        <Button variant="link" className="px-0" onClick={() => setCreating(true)}>{t("invite.createInstead")}</Button>
+      </div>
     );
   if (!state.business)
     return (
@@ -230,6 +280,7 @@ export function BusinessBoundary({ children }: { children: ReactNode }) {
     );
   return (
     <div key={state.business.tenant_id} className="min-w-0">
+      <CompanyInvites />
       {state.error && <RefreshFailed retry={state.refresh} retrying={state.fetching} />}
       {children}
     </div>
