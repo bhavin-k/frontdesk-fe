@@ -45,7 +45,9 @@ import { useTheme } from "@/components/theme-provider";
 import { MemberRoleSelect } from "@/features/workspace/member-role";
 import { useAppearancePreference } from "@/components/appearance-provider";
 
-type ScreeningHours = { start: number; end: number };
+type ScreeningHours = { days: number[]; start: number; end: number };
+// The position is the day number the API uses.
+const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 function timeLabel(minutes: number) {
   const hour = Math.floor(minutes / 60);
@@ -60,8 +62,9 @@ function ScreeningHoursCard() {
   const [error, setError] = useState<Error>();
   const value = draft ?? hours.data;
   const editable = business?.role === "admin";
+  const invalid = Boolean(value && (value.start >= value.end || !value.days.length));
   async function save() {
-    if (!draft || draft.start >= draft.end || saving) return;
+    if (!draft || invalid || saving) return;
     setSaving(true);
     setError(undefined);
     try {
@@ -76,12 +79,25 @@ function ScreeningHoursCard() {
   }
   return <Card className="mt-5">
     <CardHeader>
-      <CardTitle>Screening hours</CardTitle>
-      <CardDescription>Monday to Friday · India Standard Time (IST) · 30-minute calls</CardDescription>
+      <CardTitle>Screening days and hours</CardTitle>
+      <CardDescription>When candidates can book a call · India Standard Time (IST) · 30-minute calls</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4">
       {(error || hours.error) && <ErrorNotice error={(error || hours.error)!} />}
       {value && <>
+        <fieldset disabled={!editable || saving}>
+          <legend className="mb-2 text-sm font-medium">Days</legend>
+          <div className="flex flex-wrap gap-2">
+            {weekdays.map((name, day) => {
+              const selected = value.days.includes(day);
+              return <Button key={name} type="button" size="sm" variant={selected ? "default" : "outline"}
+                aria-label={name} aria-pressed={selected}
+                onClick={() => setDraft({ ...value, days: selected ? value.days.filter(item => item !== day) : [...value.days, day].sort() })}>
+                {name.slice(0, 3)}
+              </Button>;
+            })}
+          </div>
+        </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
           {(["start", "end"] as const).map(field => <Field key={field}>
             <FieldLabel htmlFor={"screening-"+field}>{field === "start" ? "First call starts" : "Last call ends"}</FieldLabel>
@@ -94,10 +110,10 @@ function ScreeningHoursCard() {
             </NativeSelect>
           </Field>)}
         </div>
-        {value.start >= value.end ? <p role="alert" className="text-sm text-destructive">Choose an end time after the start time.</p> :
+        {invalid ? <p role="alert" className="text-sm text-destructive">{value.days.length ? "Choose an end time after the start time." : "Choose at least one day."}</p> :
           <p className="text-sm text-muted-foreground">Last available start time is {timeLabel(value.end - 30)} IST. Existing bookings keep their confirmed times.</p>}
-        {editable && <Button disabled={!draft || saving || value.start >= value.end} onClick={() => void save()}>
-          {saving ? "Saving…" : "Save screening hours"}
+        {editable && <Button disabled={!draft || saving || invalid} onClick={() => void save()}>
+          {saving ? "Saving…" : "Save days and hours"}
         </Button>}
       </>}
     </CardContent>

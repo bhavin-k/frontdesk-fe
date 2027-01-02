@@ -26,7 +26,7 @@ function redirectToLogin() {
 
 const feedback: Record<string,string> = {
   reprocess:"CV processing queued.",clear:"Miscellaneous emails cleared.",
-  "member-invites":"Invite sent.","screening-hours":"Screening hours saved.","voice-settings":"Voice settings saved.",keys:"Key checked and saved.",
+  "member-invites":"Invite sent.","screening-hours":"Screening days and hours saved.","voice-settings":"Voice settings saved.",keys:"Key checked and saved.",
   publish:"Job description publication queued.",assign:"Question bank assigned.",invite:"Screening invitation queued.",
   "start-ai":"Screening call queued.",pause:"Automation paused.",resume:"Automation resumed.",
   archive:"Moved to archive.",restore:"Restored from archive.",rematch:"Matching queued.",
